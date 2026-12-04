@@ -64,7 +64,7 @@ Known gaps:
 - **Images and PDFs**: 4,213 of about 4,300 files could not be downloaded, almost all blocked by the anti-bot page. Missing images are dropped and PDF links still point at artediez.es. This is fixed by the uploads copy described above; no copy is available yet.
 - **English pages without a Spanish counterpart**: `/en/home/admission/4`, `5`, `7`, `8`, `9` and `10` (schedules, placement allocation, objectives and academic structure, work experience…) are not imported. They need a matching Spanish page, or an entry in the `EN` table of `src/seed/import-wp.ts`.
 - **Final projects** (`/proyectos`) still show demo data.
-- **Dead links in the original content**: about ten links point at posts that do not exist on artediez.es either (e.g. `/blog/premios/premio-a-la-excelencia-europea-2007`, `/blog/proceso-admision-2025-2026`, `/blog/proyectos/poemario-ilustrado-zaida-escobar-morales`). They 404 here too and must be fixed or removed in the CMS.
+- **Dead links in the original content** (full list in the content report below): links point at posts that do not exist on artediez.es either, at the separate Paperback magazine site, or at Registrar's office pages under their old slugs. Examples (e.g. `/blog/premios/premio-a-la-excelencia-europea-2007`, `/blog/proceso-admision-2025-2026`, `/blog/proyectos/poemario-ilustrado-zaida-escobar-morales`). They 404 here too and must be fixed or removed in the CMS.
 - **Live Preview** has been checked through the preview route, not yet visually inside the admin.
 
 ## Demo content (replica of artediez.es)
@@ -131,6 +131,27 @@ Spanish is served at the root and English under `/en` (`/en/blog/…`, `/en/ofer
 - Interface strings are in `src/lib/i18n.ts`. Server components read the locale with `getLocale()` (`next/root-params`) and use the site `Link`, which adds the `/en` prefix.
 - Old URLs stored in **Sistema → Redirecciones** are honoured by the catch-all route before it returns 404.
 
+## Content explorer (`/next-ui`)
+
+A second front end over the same data, for checking the information architecture rather than the design. It answers **the same paths as the public site** under `/next-ui` (`/next-ui/oferta-educativa/diseno-grafico/ilustracion`, `/next-ui/en/blog/…`), so any public URL can be inspected by adding the prefix.
+
+- Each document shows **every field** it has in the database (properties, blocks, the cycle's hours table, deadlines…), its publish status and whether it has its own English version.
+- A **Relations** panel lists what it is connected to: parent, children and sibling pages; blog, categories, areas and cycles of a post; the cycles, projects, documents and news of an area or cycle; lists configured in page blocks; links in its content; documents that link to it (searched in the rich text); and the menu entries that point at it.
+- Explorer-only routes list each collection: `/next-ui/_/pages`, `/_/posts`, `/_/ciclos`, `/_/documentos`, `/_/media`, `/_/partners`… and `/next-ui/_/<collection>/<id>` shows a record with the documents that use it.
+- Its own root layout and stylesheet (`app/(next-ui)/next-ui`), read straight from the Local API on every request (published documents, no cache). The proxy leaves `/next-ui` alone.
+
+## Content report
+
+`reports/informe-contenido.xlsx` is a spreadsheet with every public document and its Spanish/English status, plus every broken link, redirect and external link with the page it appears on. Rebuild it with the site running:
+
+```bash
+pnpm payload run scripts/content-inventory.ts data/report/inventory.json
+python3 scripts/link-check.py http://localhost:3000 data/report/inventory.json data/report/links.json --external
+python3 scripts/content-report.py data/report/inventory.json data/report/links.json reports/informe-contenido.xlsx
+```
+
+`content-inventory.ts` reads each document in both languages with fallback off, so it can tell a real translation from a missing one or a copy of the Spanish text. `link-check.py` crawls from every inventory URL in both languages, without following redirects, and requests external sites only with `--external` (never artediez.es). The spreadsheet's summary sheet uses formulas over the other sheets, so it updates if rows are edited.
+
 ## Production build
 
 ```bash
@@ -183,6 +204,7 @@ src/
   seed/demo-secciones.ts   pages, procedures, cycles, projects and partners linked from the menu
   seed/import-wp.ts        import of the real content (pnpm seed:wp)
 scripts/wp-export.mjs      export of artediez.es through the WordPress REST API (pnpm export:wp)
+scripts/content-*.{ts,py}, link-check.py   content report (reports/informe-contenido.xlsx)
   components/admin/        admin UI: dashboard, branding, fonts and account menu
   components/site/         site: header, footer, slider, cards, blocks, views
   app/(frontend)/
@@ -191,12 +213,14 @@ scripts/wp-export.mjs      export of artediez.es through the WordPress REST API 
     [lang]/[...slug]/      catch-all: nested CMS pages, registry office procedures, area blogs
                            (/<route>, /<route>/yyyy/mm/dd/<slug>) and stored redirects
     next/preview, next/exit-preview   draft mode on/off
+  app/(next-ui)/next-ui/   content explorer: same paths, every field and relation
+  lib/next-ui/, components/next-ui/   its data layer (path resolution, relations, backlinks) and UI
   app/(payload)/           admin and API (generated by Payload; theme in custom.scss and _list.scss)
 ```
 
 ### Admin UI
 
-The admin has a custom theme (`custom.scss`, `_list.scss`), dashboard and branding. The stock logout icon at the bottom of the sidebar is replaced by an **account menu** in the top-right corner (`components/admin/AccountMenu`): avatar with initials, name, email and role, "Mi cuenta" and "Cerrar sesión". It closes on Esc or outside click, and only reports a successful logout after checking the session is really gone.
+The admin has a custom theme (`custom.scss`, `_list.scss`), dashboard and branding. The theme aims at an internal tool rather than a website, inspired by MLflow: cool greys and one blue accent, a dark top bar with the breadcrumbs, a compact sidebar, tool-sized titles, dense tables and square controls. The stock logout icon at the bottom of the sidebar is replaced by an **account menu** in the top-right corner (`components/admin/AccountMenu`): avatar with initials, name, email and role, "Mi cuenta" and "Cerrar sesión". It closes on Esc or outside click, and only reports a successful logout after checking the session is really gone.
 
 ## Security (summary)
 
