@@ -4,6 +4,9 @@ import { getCiclos, getProyectos } from '@/lib/queries'
 import { imgSrc } from '@/lib/urls'
 import { getDict } from '@/lib/request'
 
+// Reads searchParams (pagination, filters, query): rendered per request, also when the build skips prerendering.
+export const dynamic = 'force-dynamic'
+
 export async function generateMetadata() {
   return { title: (await getDict()).projects }
 }

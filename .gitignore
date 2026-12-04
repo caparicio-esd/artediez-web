@@ -64,5 +64,9 @@ Thumbs.db
 /.claude/
 /.codegraph/
 
+# ── Deployment (deploy/) ───────────────────────────────────
+/deploy/.env
+/deploy/backups/
+
 # ── Content migration cache (scripts/wp-export.mjs) ──────────
 /data/

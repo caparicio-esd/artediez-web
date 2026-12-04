@@ -15,8 +15,12 @@ const narrow = PT_Sans_Narrow({ subsets: ['latin'], weight: ['400', '700'], vari
  * Do not set dynamicParams = false here: it applies to every nested segment too, so all CMS
  * pages, posts and cycles not generated at build time would 404 in production.
  */
+/**
+ * The home pages are prerendered at build time, which reads the database. The Docker build has no
+ * database (SKIP_PRERENDER=true): they are then rendered on the first visit and cached.
+ */
 export function generateStaticParams() {
-  return LOCALES.map((lang) => ({ lang }))
+  return process.env.SKIP_PRERENDER === 'true' ? [] : LOCALES.map((lang) => ({ lang }))
 }
 
 const META = {

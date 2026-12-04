@@ -1,0 +1,18 @@
+# SITE_ADDRESS (deploy/.env): a domain (e.g. www.artediez.es) gets an automatic Let's Encrypt
+# certificate; ":80" serves plain HTTP on the VM's IP until there is a domain.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# Uploads go up to 10 MB in the app; leave some margin.
+	request_body {
+		max_size 20MB
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	reverse_proxy app:3000
+}

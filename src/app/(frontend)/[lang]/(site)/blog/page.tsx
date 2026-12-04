@@ -3,6 +3,9 @@ import { Pagination } from '@/components/site/Pagination'
 import { generalBlogWhere, getPostsPage } from '@/lib/queries'
 import { getDict } from '@/lib/request'
 
+// Reads searchParams (pagination, filters, query): rendered per request, also when the build skips prerendering.
+export const dynamic = 'force-dynamic'
+
 export async function generateMetadata() {
   return { title: (await getDict()).news }
 }

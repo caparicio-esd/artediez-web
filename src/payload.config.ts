@@ -21,6 +21,7 @@ import { withLabels } from './fields/admin'
 import { verifyTurnstile } from './hooks/turnstile'
 import { mediaStorage } from './lib/storage'
 import { PREVIEW_COLLECTIONS, PREVIEW_GLOBALS, previewUrl } from './lib/previewUrl'
+import { migrations } from './migrations'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -127,7 +128,13 @@ export default buildConfig({
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [...defaultFeatures, EXPERIMENTAL_TableFeature()],
   }),
-  db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL || '' } }),
+  db: postgresAdapter({
+    pool: { connectionString: process.env.DATABASE_URL || '' },
+    // In development the schema is pushed automatically. In production (deploy/) the server applies
+    // pending migrations from src/migrations on start; opt-in so a local `pnpm start` against the
+    // dev database (pushed, not migrated) never runs them.
+    prodMigrations: process.env.PAYLOAD_MIGRATE_ON_START === 'true' ? migrations : undefined,
+  }),
   sharp,
   upload: { limits: { fileSize: 10_000_000 } }, // 10 MB
 

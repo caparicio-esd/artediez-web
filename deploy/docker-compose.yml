@@ -1,0 +1,66 @@
+# Production stack for a single VM: PostgreSQL, the app (Next.js + Payload) and Caddy (HTTPS).
+# Run through the scripts in deploy/scripts (they pass this file and deploy/.env); see deploy/README.md.
+name: artediez
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 5s
+      retries: 20
+
+  app:
+    build:
+      context: ..
+      args:
+        NEXT_PUBLIC_SERVER_URL: ${PUBLIC_URL}
+        LEGACY_FILES_URL: ${LEGACY_FILES_URL-https://artediez.es}
+    image: artediez-web:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      NEXT_PUBLIC_SERVER_URL: ${PUBLIC_URL}
+      # Pending migrations (src/migrations) are applied when the server starts.
+      PAYLOAD_MIGRATE_ON_START: 'true'
+    volumes:
+      - uploads:/app/uploads
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1']
+      interval: 30s
+      timeout: 20s
+      start_period: 90s
+      retries: 3
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

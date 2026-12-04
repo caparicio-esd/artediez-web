@@ -5,6 +5,9 @@ import { Pagination } from '@/components/site/Pagination'
 import { getCategoriaBySlug, getPostsPage } from '@/lib/queries'
 import { getDict } from '@/lib/request'
 
+// Reads searchParams (pagination, filters, query): rendered per request, also when the build skips prerendering.
+export const dynamic = 'force-dynamic'
+
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
