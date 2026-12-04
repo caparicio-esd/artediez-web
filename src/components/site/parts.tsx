@@ -1,8 +1,9 @@
 import { RichText as LexicalRichText } from '@payloadcms/richtext-lexical/react'
 import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical'
-import Link from 'next/link'
+import { Link } from '@/components/site/Link'
 import type { Categoria, Post } from '@/payload-types'
 import { getGlobal } from '@/lib/queries'
+import { getDict } from '@/lib/request'
 import { colorFor, fechaCorta, imgSrc, postUrl } from '@/lib/urls'
 
 /* ------------------------------------------------------------------ banner */
@@ -29,10 +30,11 @@ export async function Banner({ image, seed = 0 }: { image?: unknown; seed?: numb
 
 /* ------------------------------------------------------------------ breadcrumbs */
 
-export function Breadcrumbs({ items }: { items: { label: string; href?: string }[] }) {
+export async function Breadcrumbs({ items }: { items: { label: string; href?: string }[] }) {
+  const d = await getDict()
   return (
-    <nav className="row breadcrumbs" aria-label="Migas de pan">
-      <Link href="/">Inicio</Link>
+    <nav className="row breadcrumbs" aria-label={d.breadcrumbs}>
+      <Link href="/">{d.home}</Link>
       {items.map((it, i) => (
         <span key={i}>
           {' / '}
@@ -77,7 +79,8 @@ export function PostTile({ post }: { post: Post }) {
 }
 
 /** Blogs-section card: blog name, image with orange title, and excerpt. */
-export function BlogCard({ post }: { post: Post }) {
+export async function BlogCard({ post }: { post: Post }) {
+  const d = await getDict()
   const href = postUrl(post)
   const blog = typeof post.blog === 'object' ? post.blog : null
   const img = imgSrc(post.imagenDestacada, 'card')
@@ -85,7 +88,7 @@ export function BlogCard({ post }: { post: Post }) {
     <article className="blog-card">
       {blog && (
         <p className="blog-card__blog">
-          <Link href={blog.ruta ? `/${blog.ruta}` : '/blog'}>Blog de {blog.nombre.toLowerCase()}</Link>
+          <Link href={blog.ruta ? `/${blog.ruta}` : '/blog'}>{d.blogOf(blog.nombre)}</Link>
         </p>
       )}
       <header className="blog-card__head">
@@ -113,17 +116,18 @@ export function RichText({ data, className = 'entry-content' }: { data?: unknown
   return <LexicalRichText data={data as SerializedEditorState} className={className} />
 }
 
-export function Byline({ post }: { post: Post }) {
+export async function Byline({ post }: { post: Post }) {
+  const d = await getDict()
   const autor = typeof post.autor === 'object' && post.autor ? (post.autor.nombre ?? '') : ''
   const quien = post.firma || autor
   return (
     <p className="byline">
       {quien && (
         <>
-          Escrito por <strong>{quien}</strong>{' '}
+          {d.writtenBy} <strong>{quien}</strong>{' '}
         </>
       )}
-      el <time dateTime={post.publishedAt ?? post.createdAt}>{fechaCorta(post.publishedAt ?? post.createdAt)}</time>
+      {d.on} <time dateTime={post.publishedAt ?? post.createdAt}>{fechaCorta(post.publishedAt ?? post.createdAt)}</time>
     </p>
   )
 }

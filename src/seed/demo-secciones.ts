@@ -215,13 +215,13 @@ export async function seedSecciones({ payload, upsert: up, areas, categorias, bl
       p('Puedes ejercer tus derechos de acceso, rectificación y supresión dirigiéndote a la Secretaría del centro.'),
     ),
   ])
-  await page('en', 'English', null, [
-    hero('School of Art Número Diez', 'Public school of Art and Design in Madrid.'),
-    texto(
-      p('We offer two-year programmes in graphic and audiovisual communication, book arts, product design, interior design and fashion design.'),
-      p('International students: see ', a('/internacional/incoming-students', 'Incoming Students'), '.'),
-    ),
-  ])
+  // /en is now the English version of the whole site (Payload localization), not a CMS page:
+  // remove the old placeholder page if an earlier demo seed created it.
+  await payload.delete({
+    collection: 'pages',
+    where: { and: [{ slug: { equals: 'en' } }, { parent: { exists: false } }] },
+    context: { disableRevalidate: true },
+  })
   log('Páginas listas')
 
   /* -------------------------------------------------------------- procedures */

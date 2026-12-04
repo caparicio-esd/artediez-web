@@ -1,4 +1,5 @@
 import { getGlobal } from '@/lib/queries'
+import { getDict } from '@/lib/request'
 import { linkHref, SmartLink } from './Header'
 
 const REDES: Record<string, string> = {
@@ -11,6 +12,7 @@ const REDES: Record<string, string> = {
 
 export async function SiteFooter() {
   const footer = await getGlobal('footer', 2)
+  const d = await getDict()
 
   return (
     <footer className="site-footer">
@@ -30,7 +32,7 @@ export async function SiteFooter() {
 
         {!!footer.redes?.length && (
           <section className="widget">
-            <h4>Síguenos</h4>
+            <h4>{d.followUs}</h4>
             <ul>
               {footer.redes.map((r) => (
                 <li key={r.id}>

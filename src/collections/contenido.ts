@@ -4,7 +4,8 @@ import { pageBlocks } from '@/blocks'
 import { slugField } from '@/fields/slug'
 import { revalidateCollection } from '@/hooks/revalidate'
 
-const drafts = { drafts: { schedulePublish: true }, maxPerDoc: 25 }
+// Autosave keeps Live Preview in step with the editor: each autosaved draft refreshes the preview.
+const drafts = { drafts: { autosave: { interval: 1500 }, schedulePublish: true }, maxPerDoc: 25 }
 
 /** Students never publish: their changes are always saved as drafts. */
 const alumnoSoloBorrador: CollectionBeforeChangeHook = ({ data, req }) => {

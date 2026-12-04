@@ -18,6 +18,7 @@ import { Areas, Blogs, Categorias, CursosAcademicos } from './collections/taxono
 import { Ciclos, Pages, Partners, Posts, Proyectos, Tramites } from './collections/contenido'
 import { Ajustes, Footer, Header, Portada } from './globals'
 import { verifyTurnstile } from './hooks/turnstile'
+import { PREVIEW_COLLECTIONS, PREVIEW_GLOBALS, previewUrl } from './lib/previewUrl'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -55,6 +56,22 @@ export default buildConfig({
       logout: { Button: '/components/admin/AccountMenu#NoNavLogout' },
     },
     importMap: { baseDir: path.resolve(dirname) },
+    // Live Preview: the public page in an iframe beside the editor, refreshed on every autosave.
+    livePreview: {
+      collections: PREVIEW_COLLECTIONS,
+      globals: PREVIEW_GLOBALS,
+      url: ({ data, collectionConfig, globalConfig, locale }) =>
+        globalConfig
+          ? previewUrl({ global: globalConfig.slug }, locale?.code)
+          : data?.id
+            ? previewUrl({ collection: collectionConfig!.slug, id: data.id }, locale?.code)
+            : null,
+      breakpoints: [
+        { label: 'Móvil', name: 'mobile', width: 375, height: 667 },
+        { label: 'Tableta', name: 'tablet', width: 768, height: 1024 },
+        { label: 'Escritorio', name: 'desktop', width: 1440, height: 900 },
+      ],
+    },
   },
 
   i18n: { supportedLanguages: { es, en }, fallbackLanguage: 'es' },
@@ -68,7 +85,7 @@ export default buildConfig({
   },
 
   collections: [
-    // Content
+    // Content (the ones with a public page also get the admin's "Preview" button; see withPreview)
     Pages,
     Posts,
     Partners,

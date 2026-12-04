@@ -1,7 +1,9 @@
-import Link from 'next/link'
+import { Link } from '@/components/site/Link'
 import type { Blog, Post } from '@/payload-types'
 import { SiteFooter } from './Footer'
 import { SiteHeader } from './Header'
+import { localePath } from '@/lib/i18n'
+import { getDict, getLocale } from '@/lib/request'
 
 /** Header + footer of the main site. */
 export function SiteChrome({ children }: { children: React.ReactNode }) {
@@ -15,7 +17,9 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
 }
 
 /** Area blogs (the old WordPress multisite): slim black bar, blog header and sidebar. */
-export function BlogChrome({ blog, children }: { blog: Blog; children: React.ReactNode }) {
+export async function BlogChrome({ blog, children }: { blog: Blog; children: React.ReactNode }) {
+  const locale = await getLocale()
+  const d = await getDict()
   return (
     <div className="blogsite">
       <header className="blogsite__bar">
@@ -24,7 +28,7 @@ export function BlogChrome({ blog, children }: { blog: Blog; children: React.Rea
 
       <div className="blogsite__head">
         <p className="blogsite__name">
-          <Link href={`/${blog.ruta}`}>Blog de {blog.nombre.toLowerCase()}</Link>
+          <Link href={`/${blog.ruta}`}>{d.blogOf(blog.nombre)}</Link>
         </p>
         {blog.descripcion && <p className="blogsite__tagline">{blog.descripcion}</p>}
       </div>
@@ -47,9 +51,9 @@ export function BlogChrome({ blog, children }: { blog: Blog; children: React.Rea
               ))}
             </div>
           )}
-          <form className="search-form" action="/buscar">
-            <input type="search" name="s" placeholder="Buscar" aria-label="Buscar en el blog" />
-            <button type="submit">Buscar</button>
+          <form className="search-form" action={localePath('/buscar', locale)}>
+            <input type="search" name="s" placeholder={d.searchPlaceholder} aria-label={d.searchBlog} />
+            <button type="submit">{d.search}</button>
           </form>
         </aside>
 

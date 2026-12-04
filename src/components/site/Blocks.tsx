@@ -1,24 +1,17 @@
-import Link from 'next/link'
+import { Link } from '@/components/site/Link'
 import type { Where } from 'payload'
 import type { Page as PageDoc } from '@/payload-types'
 import { linkHref, SmartLink } from './Header'
 import { PostTile, RichText } from './parts'
 import { getCiclosByArea, getDocumentos, getGlobal, getPartners, getPostsPage, getTramites } from '@/lib/queries'
 import { cicloUrl, imgSrc, relUrl } from '@/lib/urls'
+import { getDict } from '@/lib/request'
 
 type Block = NonNullable<PageDoc['layout']>[number]
 type Of<T extends Block['blockType']> = Extract<Block, { blockType: T }>
 
 const id = (v: unknown) => (v && typeof v === 'object' ? (v as { id: number }).id : (v as number | null | undefined))
 
-export const CATEGORIAS_TRAMITE: Record<string, string> = {
-  matricula: 'Matrícula',
-  becas: 'Becas',
-  evaluacion: 'Evaluación',
-  'titulos-certificados': 'Títulos y certificados',
-  expediente: 'Expediente',
-  acceso: 'Acceso',
-}
 
 const SECRETARIA = '/la-escuela-de-arte-numero-diez/secretaria'
 
@@ -31,11 +24,12 @@ async function ListaDocumentos({ b }: { b: Of<'listaDocumentos'> }) {
       ? { ids: (b.documentos ?? []).map(id).filter((x): x is number => !!x) }
       : { tipo: b.tipo, curso: (id(ajustes?.cursoVigente) as number | undefined) ?? null },
   )
+  const d = await getDict()
   return (
     <section className="block">
       {b.titulo && <h2>{b.titulo}</h2>}
       {docs.length === 0 ? (
-        <p className="muted">No hay documentos publicados.</p>
+        <p className="muted">{d.noDocuments}</p>
       ) : (
         <ul className="doc-list">
           {docs.map((d) => (
@@ -92,12 +86,13 @@ export async function ListaTramites({ categoria, titulo }: { categoria?: string 
   const tramites = await getTramites(categoria)
   const grupos = new Map<string, typeof tramites>()
   for (const t of tramites) grupos.set(t.categoria, [...(grupos.get(t.categoria) ?? []), t])
+  const d = await getDict()
   return (
     <section className="block">
       {titulo && <h2>{titulo}</h2>}
       {[...grupos].map(([cat, lista]) => (
         <div key={cat} className="tramite-group">
-          {!categoria && <h3>{CATEGORIAS_TRAMITE[cat] ?? cat}</h3>}
+          {!categoria && <h3>{d.tramiteCategories[cat] ?? cat}</h3>}
           <ul className="link-list">
             {lista.map((t) => (
               <li key={t.id}>
@@ -156,15 +151,16 @@ function Enlaces({ b }: { b: Of<'enlaces'> }) {
 
 async function ListaPartners({ b }: { b: Of<'listaPartners'> }) {
   const partners = await getPartners()
+  const d = await getDict()
   return (
     <section className="block">
       {b.titulo && <h2>{b.titulo}</h2>}
       <table className="horas">
         <thead>
           <tr>
-            <th>Centro</th>
-            <th>País</th>
-            <th>Ciudad</th>
+            <th>{d.centre}</th>
+            <th>{d.country}</th>
+            <th>{d.city}</th>
           </tr>
         </thead>
         <tbody>

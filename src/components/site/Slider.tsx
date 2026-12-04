@@ -5,7 +5,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 type Slide = { src: string; alt: string }
 
 /** "Visible nearby" carousel: the active image centred, its neighbours peeking in at the sides. */
-export function Slider({ slides, interval = 6000 }: { slides: Slide[]; interval?: number }) {
+export function Slider({
+  slides,
+  interval = 6000,
+  labels = { prev: 'Anterior', next: 'Siguiente', carousel: 'carrusel' },
+}: {
+  slides: Slide[]
+  interval?: number
+  labels?: { prev: string; next: string; carousel: string }
+}) {
   const [i, setI] = useState(0)
   const paused = useRef(false)
   const n = slides.length
@@ -24,7 +32,7 @@ export function Slider({ slides, interval = 6000 }: { slides: Slide[]; interval?
       className="slider"
       onMouseEnter={() => (paused.current = true)}
       onMouseLeave={() => (paused.current = false)}
-      aria-roledescription="carrusel"
+      aria-roledescription={labels.carousel}
     >
       <div className="slider__track" style={{ transform: `translateX(calc(${-i} * var(--slide-w)))` }}>
         {slides.map((s, k) => (
@@ -42,10 +50,10 @@ export function Slider({ slides, interval = 6000 }: { slides: Slide[]; interval?
       </div>
       {n > 1 && (
         <>
-          <button type="button" className="slider__arrow slider__arrow--prev" onClick={() => go(-1)} aria-label="Anterior">
+          <button type="button" className="slider__arrow slider__arrow--prev" onClick={() => go(-1)} aria-label={labels.prev}>
             ‹
           </button>
-          <button type="button" className="slider__arrow slider__arrow--next" onClick={() => go(1)} aria-label="Siguiente">
+          <button type="button" className="slider__arrow slider__arrow--next" onClick={() => go(1)} aria-label={labels.next}>
             ›
           </button>
         </>

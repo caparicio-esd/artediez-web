@@ -1,9 +1,11 @@
-import Link from 'next/link'
+import { Link } from '@/components/site/Link'
 import { notFound, permanentRedirect } from 'next/navigation'
 import type { Blog, Documento, Page, Tramite } from '@/payload-types'
 import { getBlogPost, getChildPages, getPostsPage } from '@/lib/queries'
 import { fechaCorta, imgSrc, postUrl, relUrl } from '@/lib/urls'
-import { CATEGORIAS_TRAMITE, RenderBlocks } from './Blocks'
+import { RenderBlocks } from './Blocks'
+import { localePath } from '@/lib/i18n'
+import { getDict, getLocale } from '@/lib/request'
 import { BlogChrome, SiteChrome } from './Chrome'
 import { Pagination } from './Pagination'
 import { Banner, Breadcrumbs, Byline, RichText } from './parts'
@@ -19,6 +21,7 @@ export async function PageView({ page }: { page: Page }) {
   // Side submenu: the section's children (first visible level), as in the current theme
   const rootId = crumbs[0]?.doc ? (typeof crumbs[0].doc === 'object' ? crumbs[0].doc.id : crumbs[0].doc) : page.id
   const seccion = await getChildPages(rootId)
+  const d = await getDict()
 
   return (
     <SiteChrome>
@@ -29,7 +32,7 @@ export async function PageView({ page }: { page: Page }) {
       <div className="row two-col">
         <aside className="two-col__side">
           {seccion.length > 0 && (
-            <nav className="sub-nav" aria-label="Sección">
+            <nav className="sub-nav" aria-label={d.section}>
               <p className="sub-nav__title">
                 <Link href={crumbs[0]?.url ?? '#'}>{crumbs[0]?.label}</Link>
               </p>
@@ -66,25 +69,26 @@ const SECRETARIA = '/la-escuela-de-arte-numero-diez/secretaria'
 const isOpen = (inicio: string, fin: string, now = Date.now()) =>
   new Date(inicio).getTime() <= now && now <= new Date(fin).getTime() + 86_399_999
 
-export function TramiteView({ tramite }: { tramite: Tramite }) {
+export async function TramiteView({ tramite }: { tramite: Tramite }) {
+  const d = await getDict()
   const formularios = (tramite.formularios ?? []).filter((f): f is Documento => typeof f === 'object')
   return (
     <SiteChrome>
       <Banner seed={tramite.id} />
       <Breadcrumbs
         items={[
-          { label: 'Escuela', href: '/la-escuela-de-arte-numero-diez' },
-          { label: 'Secretaría', href: SECRETARIA },
+          { label: d.school, href: '/la-escuela-de-arte-numero-diez' },
+          { label: d.registry, href: SECRETARIA },
           { label: tramite.titulo },
         ]}
       />
       <div className="row two-col">
         <aside className="two-col__side">
-          <nav className="sub-nav" aria-label="Secretaría">
+          <nav className="sub-nav" aria-label={d.registry}>
             <p className="sub-nav__title">
-              <Link href={SECRETARIA}>Secretaría</Link>
+              <Link href={SECRETARIA}>{d.registry}</Link>
             </p>
-            <p className="muted">{CATEGORIAS_TRAMITE[tramite.categoria]}</p>
+            <p className="muted">{d.tramiteCategories[tramite.categoria]}</p>
           </nav>
         </aside>
         <article className="two-col__main">
@@ -93,13 +97,13 @@ export function TramiteView({ tramite }: { tramite: Tramite }) {
             {tramite.resumen && <p className="lead">{tramite.resumen}</p>}
             {tramite.destinatarios && (
               <p>
-                <strong>¿Quién puede solicitarlo?</strong> {tramite.destinatarios}
+                <strong>{d.whoCanApply}</strong> {tramite.destinatarios}
               </p>
             )}
 
             {!!tramite.plazos?.length && (
               <>
-                <h2>Plazos</h2>
+                <h2>{d.deadlines}</h2>
                 <table className="horas plazos">
                   <tbody>
                     {tramite.plazos.map((p) => {
@@ -111,7 +115,7 @@ export function TramiteView({ tramite }: { tramite: Tramite }) {
                             {fechaCorta(p.inicio)} – {fechaCorta(p.fin)}
                           </td>
                           <td>
-                            <span className={`estado ${abierto ? 'estado--abierto' : ''}`}>{abierto ? 'Abierto' : 'Cerrado'}</span>
+                            <span className={`estado ${abierto ? 'estado--abierto' : ''}`}>{abierto ? d.open : d.closed}</span>
                           </td>
                         </tr>
                       )
@@ -123,20 +127,20 @@ export function TramiteView({ tramite }: { tramite: Tramite }) {
 
             {tramite.requisitos && (
               <>
-                <h2>Requisitos</h2>
+                <h2>{d.requirements}</h2>
                 <RichText data={tramite.requisitos} className="" />
               </>
             )}
             {tramite.procedimiento && (
               <>
-                <h2>Cómo se solicita</h2>
+                <h2>{d.howToApply}</h2>
                 <RichText data={tramite.procedimiento} className="" />
               </>
             )}
 
             {formularios.length > 0 && (
               <>
-                <h2>Impresos</h2>
+                <h2>{d.forms}</h2>
                 <ul className="doc-list">
                   {formularios.map((d) => (
                     <li key={d.id}>
@@ -152,7 +156,7 @@ export function TramiteView({ tramite }: { tramite: Tramite }) {
             {tramite.enlaceExterno && (
               <p>
                 <a className="button" href={tramite.enlaceExterno} target="_blank" rel="noreferrer">
-                  Ir a la tramitación online ↗
+                  {d.applyOnline}
                 </a>
               </p>
             )}
@@ -168,9 +172,10 @@ export function TramiteView({ tramite }: { tramite: Tramite }) {
 export async function BlogIndexView({ blog, page }: { blog: Blog; page: number }) {
   const res = await getPostsPage({ blog: { equals: blog.id } }, page, 8)
   if (page > 1 && res.docs.length === 0) notFound()
+  const d = await getDict()
   return (
     <BlogChrome blog={blog}>
-      {res.docs.length === 0 && <p className="muted">Todavía no hay entradas.</p>}
+      {res.docs.length === 0 && <p className="muted">{d.noPosts}</p>}
       {res.docs.map((post) => {
         const img = imgSrc(post.imagenDestacada, 'card')
         return (
@@ -187,7 +192,7 @@ export async function BlogIndexView({ blog, page }: { blog: Blog; page: number }
             )}
             {post.extracto && (
               <p>
-                {post.extracto} <Link href={postUrl(post)}>Seguir leyendo →</Link>
+                {post.extracto} <Link href={postUrl(post)}>{d.readMore}</Link>
               </p>
             )}
           </article>
@@ -202,7 +207,7 @@ export async function BlogPostView({ ruta, slug, requested }: { ruta: string; sl
   const post = await getBlogPost(ruta, slug)
   if (!post) notFound()
   const canonical = postUrl(post)
-  if (canonical !== requested) permanentRedirect(canonical)
+  if (canonical !== requested) permanentRedirect(localePath(canonical, await getLocale()))
 
   return (
     <BlogChrome blog={post.blog as Blog}>

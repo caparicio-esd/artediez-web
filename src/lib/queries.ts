@@ -2,80 +2,98 @@ import 'server-only'
 import config from '@payload-config'
 import { unstable_cache } from 'next/cache'
 import { getPayload, type Where } from 'payload'
+import type { Config } from '@/payload-types'
+import type { Locale } from './i18n'
+import { getLocale, isDraft } from './request'
 
 /**
  * Front-end reads through the Local API.
- * - The Local API skips access control by default → ALWAYS filter by published.
- * - Every read is cached with tags that the hooks in src/hooks/revalidate.ts invalidate.
+ * - The Local API skips access control by default → ALWAYS filter by published (`live()`),
+ *   except in draft mode, where an editor previews the latest draft of every document.
+ * - Every read is localized to the request's locale (`/en/…` → English, falling back to Spanish).
+ * - Reads are cached per locale with tags that src/hooks/revalidate.ts invalidates. No cache in
+ *   development or in draft mode.
  */
 const payload = () => getPayload({ config })
 
-/** No caching in development: admin and seed changes show up immediately. */
-const cached = <R,>(fn: () => Promise<R>, keys: string[], opts: { tags: string[] }) =>
-  process.env.NODE_ENV === 'development' ? fn : unstable_cache(fn, keys, opts)
-const published = { _status: { equals: 'published' } } as const
+type Ctx = { locale: Locale; draft: boolean }
 
-export const getLatestPosts = (limit = 6) =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({
-        collection: 'posts',
-        where: published,
-        sort: '-publishedAt',
-        limit,
-        depth: 1,
-      })
-      return docs
-    },
-    ['posts', 'latest', String(limit)],
-    { tags: ['posts'] },
-  )()
+/** Options every read passes to Payload: locale and, in draft mode, the latest draft version. */
+const opts = (c: Ctx) => ({ locale: c.locale, draft: c.draft })
 
-export const getPostBySlug = (slug: string) =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({
-        collection: 'posts',
-        where: { and: [published, { slug: { equals: slug } }] },
-        limit: 1,
-        depth: 2,
-      })
-      return docs[0] ?? null
-    },
-    ['post', slug],
-    { tags: [`posts:${slug}`, 'posts'] },
-  )()
+const published: Where = { _status: { equals: 'published' } }
 
-export const getCiclos = () =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({
-        collection: 'ciclos',
-        where: published,
-        sort: 'nombre',
-        limit: 100,
-        depth: 1,
-      })
-      return docs
-    },
-    ['ciclos', 'all'],
-    { tags: ['ciclos', 'areas'] },
-  )()
+/** `and` of the given conditions, plus "published" unless previewing drafts. */
+const live = (c: Ctx, ...where: Where[]): Where => {
+  const and = c.draft ? where : [published, ...where]
+  return and.length ? { and } : {}
+}
 
-export const getCicloBySlug = (slug: string) =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({
-        collection: 'ciclos',
-        where: { and: [published, { slug: { equals: slug } }] },
-        limit: 1,
-        depth: 2,
-      })
-      return docs[0] ?? null
-    },
-    ['ciclo', slug],
-    { tags: [`ciclos:${slug}`, 'ciclos'] },
-  )()
+/**
+ * Wraps a read: resolves the request context (locale, draft mode) outside the cache, as Next
+ * requires, and caches the result per locale and arguments under the given tags.
+ */
+function query<A extends unknown[], R>(
+  name: string,
+  // `never[]` keeps inference of A on `fn`: tags may take the same arguments, or none.
+  tags: (...args: never[]) => string[],
+  fn: (c: Ctx, ...args: A) => Promise<R>,
+) {
+  return async (...args: A): Promise<R> => {
+    const c: Ctx = { locale: await getLocale(), draft: await isDraft() }
+    const run = () => fn(c, ...args)
+    if (c.draft || process.env.NODE_ENV === 'development') return run()
+    return unstable_cache(run, [name, c.locale, JSON.stringify(args)], { tags: (tags as unknown as (...a: A) => string[])(...args) })()
+  }
+}
+
+/* ------------------------------------------------------------------ posts and cycles */
+
+export const getLatestPosts = query(
+  'posts:latest',
+  () => ['posts'],
+  async (c, limit: number = 6) =>
+    (await (await payload()).find({ collection: 'posts', where: live(c), sort: '-publishedAt', limit, depth: 1, ...opts(c) }))
+      .docs,
+)
+
+export const getPostBySlug = query(
+  'post',
+  (slug: string) => [`posts:${slug}`, 'posts'],
+  async (c, slug: string) => {
+    const { docs } = await (await payload()).find({
+      collection: 'posts',
+      where: live(c, { slug: { equals: slug } }),
+      limit: 1,
+      depth: 2,
+      ...opts(c),
+    })
+    return docs[0] ?? null
+  },
+)
+
+export const getCiclos = query(
+  'ciclos:all',
+  () => ['ciclos', 'areas'],
+  async (c) =>
+    (await (await payload()).find({ collection: 'ciclos', where: live(c), sort: 'nombre', limit: 100, depth: 1, ...opts(c) }))
+      .docs,
+)
+
+export const getCicloBySlug = query(
+  'ciclo',
+  (slug: string) => [`ciclos:${slug}`, 'ciclos'],
+  async (c, slug: string) => {
+    const { docs } = await (await payload()).find({
+      collection: 'ciclos',
+      where: live(c, { slug: { equals: slug } }),
+      limit: 1,
+      depth: 2,
+      ...opts(c),
+    })
+    return docs[0] ?? null
+  },
+)
 
 /* ------------------------------------------------------------------ site (artediez.es replica) */
 
@@ -83,95 +101,103 @@ const notInBlogWithRoute: Where = {
   or: [{ 'blog.ruta': { exists: false } }, { 'blog.ruta': { equals: '' } }],
 }
 
-export const getGlobal = <T extends 'portada' | 'header' | 'footer' | 'ajustes'>(slug: T, depth = 1) =>
-  cached(async () => (await payload()).findGlobal({ slug, depth }), ['global', slug, String(depth)], {
-    tags: [`global:${slug}`],
-  })()
+type GlobalSlug = 'portada' | 'header' | 'footer' | 'ajustes'
+
+const getGlobalQuery = query(
+  'global',
+  (slug: GlobalSlug) => [`global:${slug}`],
+  async (c, slug: GlobalSlug, depth: number) => (await payload()).findGlobal({ slug, depth, ...opts(c) }),
+)
+export const getGlobal = <T extends GlobalSlug>(slug: T, depth = 1) =>
+  getGlobalQuery(slug, depth) as Promise<Config['globals'][T]>
 
 /** Home page cards: featured posts or, failing that, the latest from the main blog. */
-export const getHomeTiles = (limit = 6) =>
-  cached(
-    async () => {
-      const p = await payload()
-      const portada = await p.findGlobal({ slug: 'portada', depth: 0 })
-      const ids = (portada.destacadas ?? []).map((d) => (typeof d === 'object' ? d.id : d))
-      const where = ids.length ? { and: [published, { id: { in: ids } }] } : { and: [published, notInBlogWithRoute] }
-      const { docs } = await p.find({ collection: 'posts', where, sort: '-publishedAt', limit, depth: 1 })
-      return ids.length ? ids.map((id) => docs.find((d) => d.id === id)).filter((d) => !!d) : docs
-    },
-    ['home', 'tiles', String(limit)],
-    { tags: ['posts', 'global:portada'] },
-  )()
+export const getHomeTiles = query(
+  'home:tiles',
+  () => ['posts', 'global:portada'],
+  async (c, limit: number = 6) => {
+    const p = await payload()
+    const portada = await p.findGlobal({ slug: 'portada', depth: 0, ...opts(c) })
+    const ids = (portada.destacadas ?? []).map((d) => (typeof d === 'object' ? d.id : d))
+    const where = ids.length ? live(c, { id: { in: ids } }) : live(c, notInBlogWithRoute)
+    const { docs } = await p.find({ collection: 'posts', where, sort: '-publishedAt', limit, depth: 1, ...opts(c) })
+    return ids.length ? ids.map((id) => docs.find((d) => d.id === id)).filter((d) => !!d) : docs
+  },
+)
 
 /** Latest post of each blog with its own path (the "blogs" section on the home page). */
-export const getLatestPerBlog = () =>
-  cached(
-    async () => {
-      const p = await payload()
-      const { docs: blogs } = await p.find({
-        collection: 'blogs',
-        where: { ruta: { exists: true } },
-        limit: 20,
-        depth: 0,
-      })
-      const latest = await Promise.all(
-        blogs
-          .filter((b) => b.ruta)
-          .map(async (b) => {
-            const { docs } = await p.find({
-              collection: 'posts',
-              where: { and: [published, { blog: { equals: b.id } }] },
-              sort: '-publishedAt',
-              limit: 1,
-              depth: 1,
-            })
-            return docs[0]
-          }),
-      )
-      return latest.filter((d) => !!d).sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
-    },
-    ['home', 'blogs'],
-    { tags: ['posts', 'blogs'] },
-  )()
+export const getLatestPerBlog = query(
+  'home:blogs',
+  () => ['posts', 'blogs'],
+  async (c) => {
+    const p = await payload()
+    const { docs: blogs } = await p.find({
+      collection: 'blogs',
+      where: { ruta: { exists: true } },
+      limit: 20,
+      depth: 0,
+      locale: c.locale,
+    })
+    const latest = await Promise.all(
+      blogs
+        .filter((b) => b.ruta)
+        .map(async (b) => {
+          const { docs } = await p.find({
+            collection: 'posts',
+            where: live(c, { blog: { equals: b.id } }),
+            sort: '-publishedAt',
+            limit: 1,
+            depth: 1,
+            ...opts(c),
+          })
+          return docs[0]
+        }),
+    )
+    return latest.filter((d) => !!d).sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
+  },
+)
 
-export const getRelatedPosts = (excludeId: number, limit = 6) =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({
+export const getRelatedPosts = query(
+  'posts:related',
+  () => ['posts'],
+  async (c, excludeId: number, limit: number = 6) =>
+    (
+      await (await payload()).find({
         collection: 'posts',
-        where: { and: [published, notInBlogWithRoute, { id: { not_equals: excludeId } }] },
+        where: live(c, notInBlogWithRoute, { id: { not_equals: excludeId } }),
         sort: '-publishedAt',
         limit,
         depth: 1,
+        ...opts(c),
       })
-      return docs
-    },
-    ['posts', 'related', String(excludeId), String(limit)],
-    { tags: ['posts'] },
-  )()
+    ).docs,
+)
 
-export const getBlogPost = (ruta: string, slug: string) =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({
-        collection: 'posts',
-        where: { and: [published, { slug: { equals: slug } }, { 'blog.ruta': { equals: ruta } }] },
-        limit: 1,
-        depth: 2,
-      })
-      return docs[0] ?? null
-    },
-    ['blog-post', ruta, slug],
-    { tags: [`posts:${slug}`, 'posts', 'blogs'] },
-  )()
+export const getBlogPost = query(
+  'blog-post',
+  (_ruta: string, slug: string) => [`posts:${slug}`, 'posts', 'blogs'],
+  async (c, ruta: string, slug: string) => {
+    const { docs } = await (await payload()).find({
+      collection: 'posts',
+      where: live(c, { slug: { equals: slug } }, { 'blog.ruta': { equals: ruta } }),
+      limit: 1,
+      depth: 2,
+      ...opts(c),
+    })
+    return docs[0] ?? null
+  },
+)
 
+/** Search is per request (arbitrary input), so it is never cached. */
 export const searchPosts = async (q: string) => {
+  const c: Ctx = { locale: await getLocale(), draft: await isDraft() }
   const { docs } = await (await payload()).find({
     collection: 'posts',
-    where: { and: [published, { or: [{ titulo: { like: q } }, { extracto: { like: q } }] }] },
+    where: live(c, { or: [{ titulo: { like: q } }, { extracto: { like: q } }] }),
     sort: '-publishedAt',
     limit: 30,
     depth: 1,
+    ...opts(c),
   })
   return docs
 }
@@ -180,190 +206,195 @@ export const searchPosts = async (q: string) => {
 
 const PAGE_SIZE = 12
 
-export const getBlogByRuta = (ruta: string) =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({ collection: 'blogs', where: { ruta: { equals: ruta } }, limit: 1, depth: 0 })
-      return docs[0] ?? null
-    },
-    ['blog', ruta],
-    { tags: ['blogs'] },
-  )()
+export const getBlogByRuta = query(
+  'blog',
+  () => ['blogs'],
+  async (c, ruta: string) => {
+    const { docs } = await (await payload()).find({
+      collection: 'blogs',
+      where: { ruta: { equals: ruta } },
+      limit: 1,
+      depth: 0,
+      locale: c.locale,
+    })
+    return docs[0] ?? null
+  },
+)
 
-export const getPostsPage = (where: Where, page = 1, limit = PAGE_SIZE) =>
-  cached(
-    async () =>
-      (await payload()).find({
-        collection: 'posts',
-        where: { and: [published, where] },
-        sort: '-publishedAt',
-        limit,
-        page,
-        depth: 1,
-      }),
-    ['posts', 'page', JSON.stringify(where), String(page), String(limit)],
-    { tags: ['posts'] },
-  )()
+export const getPostsPage = query(
+  'posts:page',
+  () => ['posts'],
+  async (c, where: Where, page: number = 1, limit: number = PAGE_SIZE) =>
+    (await payload()).find({ collection: 'posts', where: live(c, where), sort: '-publishedAt', limit, page, depth: 1, ...opts(c) }),
+)
 
 export const generalBlogWhere = notInBlogWithRoute
 
 /** Page by full path (nested-docs): the last breadcrumb must match the URL. */
-export const getPageByPath = (path: string) =>
-  cached(
-    async () => {
-      const url = `/${path}`
-      const { docs } = await (await payload()).find({
-        collection: 'pages',
-        where: { and: [published, { 'breadcrumbs.url': { equals: url } }] },
-        limit: 50,
-        depth: 2,
-      })
-      return docs.find((d) => d.breadcrumbs?.at(-1)?.url === url) ?? null
-    },
-    ['page', path],
-    { tags: ['pages'] },
-  )()
+export const getPageByPath = query(
+  'page',
+  () => ['pages'],
+  async (c, path: string) => {
+    const url = `/${path}`
+    const { docs } = await (await payload()).find({
+      collection: 'pages',
+      where: live(c, { 'breadcrumbs.url': { equals: url } }),
+      limit: 50,
+      depth: 2,
+      ...opts(c),
+    })
+    return docs.find((d) => d.breadcrumbs?.at(-1)?.url === url) ?? null
+  },
+)
 
-export const getChildPages = (parentId: number) =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({
+export const getChildPages = query(
+  'pages:children',
+  () => ['pages'],
+  async (c, parentId: number) =>
+    (
+      await (await payload()).find({
         collection: 'pages',
-        where: { and: [published, { parent: { equals: parentId } }] },
+        where: live(c, { parent: { equals: parentId } }),
         sort: 'createdAt',
         limit: 50,
         depth: 0,
         select: { titulo: true, slug: true, breadcrumbs: true },
+        ...opts(c),
       })
-      return docs
-    },
-    ['pages', 'children', String(parentId)],
-    { tags: ['pages'] },
-  )()
+    ).docs,
+)
 
-export const getTramite = (slug: string) =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({
-        collection: 'tramites',
-        where: { and: [published, { slug: { equals: slug } }] },
-        limit: 1,
-        depth: 1,
-      })
-      return docs[0] ?? null
-    },
-    ['tramite', slug],
-    { tags: [`tramites:${slug}`, 'tramites'] },
-  )()
+export const getTramite = query(
+  'tramite',
+  (slug: string) => [`tramites:${slug}`, 'tramites'],
+  async (c, slug: string) => {
+    const { docs } = await (await payload()).find({
+      collection: 'tramites',
+      where: live(c, { slug: { equals: slug } }),
+      limit: 1,
+      depth: 1,
+      ...opts(c),
+    })
+    return docs[0] ?? null
+  },
+)
 
-export const getTramites = (categoria?: string | null) =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({
+export const getTramites = query(
+  'tramites',
+  () => ['tramites'],
+  async (c, categoria?: string | null) =>
+    (
+      await (await payload()).find({
         collection: 'tramites',
-        where: categoria ? { and: [published, { categoria: { equals: categoria } }] } : published,
+        where: categoria ? live(c, { categoria: { equals: categoria } }) : live(c),
         sort: 'orden',
         limit: 100,
         depth: 0,
+        ...opts(c),
       })
-      return docs
-    },
-    ['tramites', categoria ?? 'all'],
-    { tags: ['tramites'] },
-  )()
+    ).docs,
+)
 
-export const getAreaBySlug = (slug: string) =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({ collection: 'areas', where: { slug: { equals: slug } }, limit: 1, depth: 1 })
-      return docs[0] ?? null
-    },
-    ['area', slug],
-    { tags: ['areas'] },
-  )()
+export const getAreaBySlug = query(
+  'area',
+  () => ['areas'],
+  async (c, slug: string) => {
+    const { docs } = await (await payload()).find({
+      collection: 'areas',
+      where: { slug: { equals: slug } },
+      limit: 1,
+      depth: 1,
+      locale: c.locale,
+    })
+    return docs[0] ?? null
+  },
+)
 
-export const getCiclosByArea = (areaId: number) =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({
+export const getCiclosByArea = query(
+  'ciclos:area',
+  () => ['ciclos'],
+  async (c, areaId: number) =>
+    (
+      await (await payload()).find({
         collection: 'ciclos',
-        where: { and: [published, { area: { equals: areaId } }] },
+        where: live(c, { area: { equals: areaId } }),
         sort: 'nombre',
         limit: 50,
         depth: 1,
+        ...opts(c),
       })
-      return docs
-    },
-    ['ciclos', 'area', String(areaId)],
-    { tags: ['ciclos'] },
-  )()
+    ).docs,
+)
 
-export const getCategoriaBySlug = (slug: string) =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({ collection: 'categorias', where: { slug: { equals: slug } }, limit: 1, depth: 0 })
-      return docs[0] ?? null
-    },
-    ['categoria', slug],
-    { tags: ['categorias'] },
-  )()
+export const getCategoriaBySlug = query(
+  'categoria',
+  () => ['categorias'],
+  async (c, slug: string) => {
+    const { docs } = await (await payload()).find({
+      collection: 'categorias',
+      where: { slug: { equals: slug } },
+      limit: 1,
+      depth: 0,
+      locale: c.locale,
+    })
+    return docs[0] ?? null
+  },
+)
 
-export const getDocumentos = (opts: { ids?: number[]; tipo?: string | null; curso?: number | null }) =>
-  cached(
-    async () => {
-      const and: Where[] = []
-      if (opts.ids?.length) and.push({ id: { in: opts.ids } })
-      if (opts.tipo) and.push({ tipo: { equals: opts.tipo } })
-      if (opts.curso) and.push({ curso: { equals: opts.curso } })
-      const { docs } = await (await payload()).find({
-        collection: 'documentos',
-        where: and.length ? { and } : undefined,
-        sort: 'titulo',
-        limit: 100,
-        depth: 0,
-      })
-      return docs
-    },
-    ['documentos', JSON.stringify(opts)],
-    { tags: ['documentos'] },
-  )()
+export const getDocumentos = query(
+  'documentos',
+  () => ['documentos'],
+  async (c, o: { ids?: number[]; tipo?: string | null; curso?: number | null }) => {
+    const and: Where[] = []
+    if (o.ids?.length) and.push({ id: { in: o.ids } })
+    if (o.tipo) and.push({ tipo: { equals: o.tipo } })
+    if (o.curso) and.push({ curso: { equals: o.curso } })
+    const { docs } = await (await payload()).find({
+      collection: 'documentos',
+      where: and.length ? { and } : undefined,
+      sort: 'titulo',
+      limit: 100,
+      depth: 0,
+      locale: c.locale,
+    })
+    return docs
+  },
+)
 
-export const getPartners = () =>
-  cached(
-    async () => (await (await payload()).find({ collection: 'partners', sort: 'pais', limit: 200, depth: 0 })).docs,
-    ['partners'],
-    { tags: ['partners'] },
-  )()
+export const getPartners = query(
+  'partners',
+  () => ['partners'],
+  async (c) =>
+    (await (await payload()).find({ collection: 'partners', sort: 'pais', limit: 200, depth: 0, locale: c.locale })).docs,
+)
 
-export const getProyectos = (cicloSlug?: string) =>
-  cached(
-    async () => {
-      const and: Where[] = [published]
-      if (cicloSlug) and.push({ 'ciclo.slug': { equals: cicloSlug } })
-      const { docs } = await (await payload()).find({
+export const getProyectos = query(
+  'proyectos',
+  () => ['proyectos'],
+  async (c, cicloSlug?: string) =>
+    (
+      await (await payload()).find({
         collection: 'proyectos',
-        where: { and },
+        where: cicloSlug ? live(c, { 'ciclo.slug': { equals: cicloSlug } }) : live(c),
         sort: '-createdAt',
         limit: 60,
         depth: 1,
+        ...opts(c),
       })
-      return docs
-    },
-    ['proyectos', cicloSlug ?? 'all'],
-    { tags: ['proyectos'] },
-  )()
+    ).docs,
+)
 
-export const getProyecto = (slug: string) =>
-  cached(
-    async () => {
-      const { docs } = await (await payload()).find({
-        collection: 'proyectos',
-        where: { and: [published, { slug: { equals: slug } }] },
-        limit: 1,
-        depth: 2,
-      })
-      return docs[0] ?? null
-    },
-    ['proyecto', slug],
-    { tags: [`proyectos:${slug}`, 'proyectos'] },
-  )()
+export const getProyecto = query(
+  'proyecto',
+  (slug: string) => [`proyectos:${slug}`, 'proyectos'],
+  async (c, slug: string) => {
+    const { docs } = await (await payload()).find({
+      collection: 'proyectos',
+      where: live(c, { slug: { equals: slug } }),
+      limit: 1,
+      depth: 2,
+      ...opts(c),
+    })
+    return docs[0] ?? null
+  },
+)

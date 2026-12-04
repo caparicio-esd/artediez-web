@@ -1,7 +1,9 @@
-import Link from 'next/link'
+import { Link } from '@/components/site/Link'
 import type { Header as HeaderGlobal } from '@/payload-types'
 import { getGlobal } from '@/lib/queries'
 import { cicloUrl, postUrl } from '@/lib/urls'
+import { getDict, getLocale } from '@/lib/request'
+import { LangSwitch } from './LangSwitch'
 
 type NavLink = NonNullable<HeaderGlobal['nav']>[number] | NonNullable<NonNullable<HeaderGlobal['nav']>[number]['children']>[number]
 
@@ -33,6 +35,8 @@ const A = ({ href, children, className }: { href: string; children: React.ReactN
 /** Fixed black top bar with drop-down menus (pure CSS, no JS). */
 export async function SiteHeader() {
   const header = await getGlobal('header', 2)
+  const locale = await getLocale()
+  const d = await getDict()
   const nav = header.nav ?? []
 
   return (
@@ -42,12 +46,12 @@ export async function SiteHeader() {
           ARTEDIEZ<span className="sr-only"> · Escuela de arte número diez</span>
         </Link>
 
-        <input type="checkbox" id="nav-toggle" className="topbar__toggle" aria-label="Abrir menú" />
+        <input type="checkbox" id="nav-toggle" className="topbar__toggle" aria-label={d.openMenu} />
         <label htmlFor="nav-toggle" className="topbar__burger" aria-hidden>
           <span />
         </label>
 
-        <nav className="topbar__nav" aria-label="Principal">
+        <nav className="topbar__nav" aria-label={d.mainNav}>
           <ul className="menu">
             {nav.map((item) => (
               <li key={item.id} className={item.children?.length ? 'has-dropdown' : undefined}>
@@ -66,12 +70,10 @@ export async function SiteHeader() {
           </ul>
           <ul className="menu menu--secondary">
             <li>
-              <Link href="/en" hrefLang="en">
-                EN
-              </Link>
+              <LangSwitch current={locale} label={d.switchTo} title={d.switchToLabel} />
             </li>
             <li>
-              <Link href="/buscar">Buscar</Link>
+              <Link href="/buscar">{d.search}</Link>
             </li>
           </ul>
         </nav>
