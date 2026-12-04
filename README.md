@@ -55,6 +55,18 @@ What it imports:
 
 Not imported: navigation menus (not public in the API; the demo seed builds them), comments, and final projects (`proyectos` keeps demo entries until real ones are loaded).
 
+### Import status (December 2026)
+
+Last run: 88 pages, 14 cycles with their hours tables, 735 posts across the seven blogs, 38 English pages and 65 redirects.
+
+Known gaps:
+
+- **Images and PDFs**: 4,213 of about 4,300 files could not be downloaded, almost all blocked by the anti-bot page. Missing images are dropped and PDF links still point at artediez.es. This is fixed by the uploads copy described above; no copy is available yet.
+- **English pages without a Spanish counterpart**: `/en/home/admission/4`, `5`, `7`, `8`, `9` and `10` (schedules, placement allocation, objectives and academic structure, work experience…) are not imported. They need a matching Spanish page, or an entry in the `EN` table of `src/seed/import-wp.ts`.
+- **Final projects** (`/proyectos`) still show demo data.
+- **Dead links in the original content**: about ten links point at posts that do not exist on artediez.es either (e.g. `/blog/premios/premio-a-la-excelencia-europea-2007`, `/blog/proceso-admision-2025-2026`, `/blog/proyectos/poemario-ilustrado-zaida-escobar-morales`). They 404 here too and must be fixed or removed in the CMS.
+- **Live Preview** has been checked through the preview route, not yet visually inside the admin.
+
 ## Demo content (replica of artediez.es)
 
 After `pnpm seed`, load the demo content:
