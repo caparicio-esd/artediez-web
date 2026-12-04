@@ -10,8 +10,11 @@ import './styles.css'
 const sans = PT_Sans({ subsets: ['latin'], weight: ['400', '700'], style: ['normal', 'italic'], variable: '--f-sans' })
 const narrow = PT_Sans_Narrow({ subsets: ['latin'], weight: ['400', '700'], variable: '--f-narrow' })
 
-/** Both locales are known at build time; anything else 404s (the proxy only produces these). */
-export const dynamicParams = false
+/**
+ * Both locales are prerendered; any other value 404s in RootLayout (the proxy only produces these).
+ * Do not set dynamicParams = false here: it applies to every nested segment too, so all CMS
+ * pages, posts and cycles not generated at build time would 404 in production.
+ */
 export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }))
 }

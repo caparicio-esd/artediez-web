@@ -19,8 +19,11 @@ export const localePath = (href: string, locale: Locale): string => {
   return href === '/' ? '/en' : `/en${href}`
 }
 
-/** Strips the locale prefix from a public path: `/en/blog/x` → `/blog/x`. */
-export const stripLocale = (path: string): string => path.replace(/^\/en(?=\/|$|\?)/, '') || '/'
+/**
+ * Strips the locale prefix from a path: `/en/blog/x` → `/blog/x`. `/es/…` is stripped too: on
+ * prerendered pages usePathname() returns the internal path the proxy rewrote to (`/es/blog/x`).
+ */
+export const stripLocale = (path: string): string => path.replace(/^\/(?:en|es)(?=\/|$|\?)/, '') || '/'
 
 /** Interface strings of the public site (content itself is localized in the CMS). */
 const dict = {
