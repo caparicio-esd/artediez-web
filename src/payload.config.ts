@@ -3,7 +3,7 @@ import { formBuilderPlugin } from '@payloadcms/plugin-form-builder'
 import { nestedDocsPlugin } from '@payloadcms/plugin-nested-docs'
 import { redirectsPlugin } from '@payloadcms/plugin-redirects'
 import { seoPlugin } from '@payloadcms/plugin-seo'
-import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { EXPERIMENTAL_TableFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 import { es } from '@payloadcms/translations/languages/es'
 import { en } from '@payloadcms/translations/languages/en'
 import path from 'path'
@@ -110,7 +110,8 @@ export default buildConfig({
   ],
   globals: [Portada, Header, Footer, Ajustes],
 
-  editor: lexicalEditor(),
+  // Tables: the imported content (calendars, hours, deadlines) relies on them.
+  editor: lexicalEditor({ features: ({ defaultFeatures }) => [...defaultFeatures, EXPERIMENTAL_TableFeature()] }),
   db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL || '' } }),
   sharp,
   upload: { limits: { fileSize: 10_000_000 } }, // 10 MB

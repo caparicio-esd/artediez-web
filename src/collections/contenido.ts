@@ -1,4 +1,5 @@
-import type { CollectionBeforeChangeHook, CollectionConfig } from 'payload'
+import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
+import type { CollectionBeforeChangeHook, CollectionConfig, FieldHook } from 'payload'
 import { authenticated, hasRole, roles, scoped } from '@/access'
 import { pageBlocks } from '@/blocks'
 import { slugField } from '@/fields/slug'
@@ -103,6 +104,18 @@ export const Posts: CollectionConfig = {
 
 /* ------------------------------------------------------------------ Pages */
 
+/**
+ * nested-docs re-saves a page's children with the data it read, which in a non-default locale
+ * includes the Spanish fallback rows (breadcrumbs, blocks) with their ids. Writing those ids as
+ * English rows failed with "id must be unique", so saving an English parent page broke.
+ * Outside the default locale these rows are rewritten anyway: dropping the ids lets Payload
+ * create fresh ones.
+ */
+const freshRowIdsOutsideDefaultLocale: FieldHook = ({ value, req }) =>
+  req.locale && req.locale !== 'es' && Array.isArray(value)
+    ? value.map(({ id: _id, ...row }: { id?: unknown }) => row)
+    : value
+
 export const Pages: CollectionConfig = {
   slug: 'pages',
   labels: { singular: 'Página', plural: 'Páginas' },
@@ -119,7 +132,14 @@ export const Pages: CollectionConfig = {
     { name: 'titulo', type: 'text', required: true, localized: true },
     // In nested pages the same slug repeats across branches (e.g. "requisitos"): not unique.
     slugField('titulo', { unique: false }),
-    { name: 'layout', type: 'blocks', blocks: pageBlocks, localized: true },
+    {
+      name: 'layout',
+      type: 'blocks',
+      blocks: pageBlocks,
+      localized: true,
+      hooks: { beforeChange: [freshRowIdsOutsideDefaultLocale] },
+    },
+    createBreadcrumbsField('pages', { hooks: { beforeChange: [freshRowIdsOutsideDefaultLocale] } }),
   ],
 }
 

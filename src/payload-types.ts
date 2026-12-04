@@ -334,7 +334,6 @@ export interface Page {
           }
       )[]
     | null;
-  parent?: (number | null) | Page;
   breadcrumbs?:
     | {
         doc?: (number | null) | Page;
@@ -343,6 +342,7 @@ export interface Page {
         id?: string | null;
       }[]
     | null;
+  parent?: (number | null) | Page;
   meta?: {
     title?: string | null;
     description?: string | null;
@@ -1411,7 +1411,6 @@ export interface PagesSelect<T extends boolean = true> {
               blockName?: T;
             };
       };
-  parent?: T;
   breadcrumbs?:
     | T
     | {
@@ -1420,6 +1419,7 @@ export interface PagesSelect<T extends boolean = true> {
         label?: T;
         id?: T;
       };
+  parent?: T;
   meta?:
     | T
     | {
