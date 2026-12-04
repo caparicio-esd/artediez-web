@@ -152,7 +152,8 @@ hr {
   border-left: 1px solid #333;
 }
 
-.menu > li > a {
+.menu > li > a,
+.menu > li > span {
   display: block;
   padding: 0 15px;
   line-height: 46px;
@@ -161,7 +162,8 @@ hr {
   white-space: nowrap;
 }
 
-.menu > li.has-dropdown > a::after {
+.menu > li.has-dropdown > a::after,
+.menu > li.has-dropdown > span::after {
   content: '+';
   margin-left: 14px;
   font-size: 12px;
@@ -169,9 +171,16 @@ hr {
 }
 
 .menu > li:hover > a,
-.menu > li:focus-within > a {
+.menu > li:focus-within > a,
+.menu > li:hover > span,
+.menu > li:focus-within > span {
   background: #222;
   color: var(--link);
+}
+
+/* A menu heading with no page of its own (it only opens its submenu). */
+.menu > li > span {
+  cursor: default;
 }
 
 .dropdown {
