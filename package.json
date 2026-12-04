@@ -1,7 +1,7 @@
 {
   "name": "artediez-web",
   "version": "1.0.0",
-  "description": "A blank template to get started with Payload 3.0",
+  "description": "Web de la Escuela de Arte Número Diez — Payload CMS + Next.js",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -15,11 +15,21 @@
     "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
     "test": "pnpm run test:int && pnpm run test:e2e",
     "test:e2e": "cross-env NODE_OPTIONS=\"--no-deprecation --import=tsx/esm\" playwright test --config=playwright.config.ts",
-    "test:int": "cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts"
+    "test:int": "cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts",
+    "seed": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed/index.ts",
+    "seed:demo": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed/demo.ts",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down"
   },
   "dependencies": {
+    "@payloadcms/db-postgres": "3.94.2",
     "@payloadcms/next": "3.94.2",
+    "@payloadcms/plugin-form-builder": "3.94.2",
+    "@payloadcms/plugin-nested-docs": "3.94.2",
+    "@payloadcms/plugin-redirects": "3.94.2",
+    "@payloadcms/plugin-seo": "3.94.2",
     "@payloadcms/richtext-lexical": "3.94.2",
+    "@payloadcms/translations": "3.94.2",
     "@payloadcms/ui": "3.94.2",
     "cross-env": "^7.0.3",
     "dotenv": "16.4.7",
@@ -28,8 +38,8 @@
     "payload": "3.94.2",
     "react": "19.2.9",
     "react-dom": "19.2.9",
-    "sharp": "0.35.4",
-    "@payloadcms/db-postgres": "3.94.2"
+    "server-only": "^0.0.1",
+    "sharp": "0.35.4"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

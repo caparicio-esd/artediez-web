@@ -1,50 +1,65 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# ── Dependencies ──────────────────────────────────────────────
+node_modules/
+.pnp
+.pnp.*
+.pnpm-store/
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
 
-# dependencies
-/node_modules
-/.pnp
-.pnp.js
-.yarn/install-state.gz
-
-/.idea/*
-!/.idea/runConfigurations
-
-# testing
-/coverage
-
-# next.js
+# ── Next.js / build output ────────────────────────────────────
 /.next/
 /out/
-
-# production
-/build
-
-# misc
-.DS_Store
-*.pem
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# local env files
-.env*.local
-
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
+/build/
+/dist/
 next-env.d.ts
+*.tsbuildinfo
 
+# ── Environment & secrets ─────────────────────────────────────
+# Real env files never go in git; .env.example documents every variable.
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
 
-/media
+# ── Payload: local uploads & generated media ──────────────────
+/uploads/
+/media/
 
-# Playwright
-node_modules/
+# ── Tests ─────────────────────────────────────────────────────
+/coverage/
 /test-results/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# ── Logs & debug ──────────────────────────────────────────────
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.eslintcache
+
+# ── Deploy platforms ──────────────────────────────────────────
+.vercel/
+.turbo/
+
+# ── OS & editors ──────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+.idea/*
+!.idea/runConfigurations/
+# .vscode/ settings shared with the team are tracked; personal ones are not
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
+
+# ── Local agent / tooling ─────────────────────────────────────
+/.claude/
+/.codegraph/
