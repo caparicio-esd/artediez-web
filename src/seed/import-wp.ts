@@ -11,7 +11,16 @@
  *   4. Posts of the main blog and of each area blog → posts, same slugs and dates.
  *   5. English pages (WPML) → the `en` locale of the matching Spanish page or cycle, plus a
  *      redirect from each old English URL to its new address.
- *   6. Prunes demo posts and pages that do not exist on the real site (skip with --no-prune).
+ *   6. Prunes demo content that does not exist on the real site, old versions, unreferenced
+ *      files and stray uploads (src/seed/prune.ts; skip with --no-prune).
+ *   7. Links: every link to the site stored in rich text (any locale or version) made relative.
+ *   8. Dates: every post, page, cycle and file keeps WordPress's creation and modification dates.
+ *
+ * Posts get their taxonomy from WordPress: blog, categories, and the areas and cycles their
+ * categories and tags name (plus the blog's area). Pages have no taxonomy in WordPress.
+ *
+ * Links to the site itself are stored relative. Own files that could not be imported keep their
+ * WordPress path (/wp-content/uploads/…), which next.config.ts redirects to LEGACY_FILES_URL.
  *
  * Images and PDFs referenced by the content are downloaded once (data/wp/files/) and uploaded
  * to media/documentos; data/wp/uploaded.json maps source URLs to Payload ids so reruns reuse them.
@@ -24,8 +33,11 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { convertHTMLToLexical, editorConfigFactory } from '@payloadcms/richtext-lexical'
 import { JSDOM } from 'jsdom'
+import { sql } from '@payloadcms/db-postgres'
 import { getPayload, type Where } from 'payload'
 import { slugify } from '../fields/slug'
+import { relUrl } from '../lib/urls'
+import { pruneDatabase } from './prune'
 
 const DATA = path.resolve('data/wp')
 const SITES = ['main', 'international', 'industrial', 'moda', 'interiores', 'grafico', 'blog-alumnos'] as const
@@ -52,6 +64,7 @@ type WPItem = {
   slug: string
   link: string
   date_gmt: string
+  modified_gmt?: string
   title: Rendered
   content: Rendered
   excerpt: Rendered
@@ -59,9 +72,12 @@ type WPItem = {
   menu_order?: number
   featured_media: number
   categories?: number[]
+  tags?: number[]
 }
 type WPMedia = {
   id: number
+  date_gmt?: string
+  modified_gmt?: string
   source_url: string
   alt_text: string
   title: Rendered
@@ -251,7 +267,7 @@ const isOwnUpload = (u: string) => ORIGIN.test(u) && u.includes('/wp-content/upl
 /** Public URL of an uploaded document (relative, as the site serves it). */
 async function docUrl(id: number) {
   const d = await payload.findByID({ collection: 'documentos', id, depth: 0 })
-  return d.url?.replace(/^https?:\/\/[^/]+/, '') ?? '#'
+  return relUrl(d.url)
 }
 
 /** Old English WordPress page → its Spanish counterpart (page path, cycle slug or area slug). */
@@ -302,7 +318,9 @@ const EN: Record<string, { page?: string; ciclo?: string; area?: string }> = {
 
 /** Old WordPress URL → path on the new site (same paths, except a few renamed routes). */
 function localHref(href: string): string {
+  if (!ORIGIN.test(href)) return href // external: kept as is
   let p = href.replace(ORIGIN, '') || '/'
+  if (p.includes('/wp-content/')) return p // own file not imported: next.config.ts redirects it
   p = p.replace(/^\/blog\/categoria-proyectos\/([\w-]+)\/?$/, '/proyectos?ciclo=$1')
   p = p.replace(/^\/noticias\/?$/, '/blog')
   p = p.length > 1 ? p.replace(/\/(?=$|[?#])/, '') : p
@@ -312,6 +330,19 @@ function localHref(href: string): string {
   if (en?.area) return `/en/oferta-educativa/${en.area}`
   return p
 }
+
+const safeDecode = (u: string) => {
+  try {
+    return decodeURIComponent(u)
+  } catch {
+    return u
+  }
+}
+/**
+ * A relative URL with its non-ASCII characters percent-encoded. The editor's converter encodes a
+ * relative URL with accents as a whole, slashes included (/wp-content/… → %2Fwp-content%2F…).
+ */
+const encodePath = (u: string) => (u.startsWith('/') || /^%2F/i.test(u) ? encodeURI(safeDecode(u)) : u)
 
 /**
  * Cleans WordPress HTML and converts it to a Lexical editor state:
@@ -392,14 +423,15 @@ async function richText(html: string) {
     a.setAttribute('href', href)
     if (/\.pdf($|\?)/i.test(href)) {
       const id = await upload('documentos', href.split('?')[0], a.textContent?.trim() || '')
-      a.setAttribute('href', id ? await docUrl(id) : href)
+      a.setAttribute('href', id ? await docUrl(id) : localHref(href))
     } else if (isOwnUpload(href) && /\.(jpe?g|png|gif|webp)$/i.test(href)) {
       const id = await upload('media', href, a.textContent?.trim() || '')
       const m = id ? await payload.findByID({ collection: 'media', id, depth: 0 }) : null
-      a.setAttribute('href', m?.url?.replace(/^https?:\/\/[^/]+/, '') ?? href)
+      a.setAttribute('href', m ? relUrl(m.url) : localHref(href))
     } else if (ORIGIN.test(href)) {
       a.setAttribute('href', localHref(href))
     }
+    a.setAttribute('href', encodePath(a.getAttribute('href') ?? ''))
   }
 
   // Tidy: drop empty paragraphs and WordPress shortcodes.
@@ -458,6 +490,16 @@ async function upsert(collection: 'categorias' | 'posts' | 'ciclos', where: Wher
   return docs[0]
     ? payload.update({ collection, id: docs[0].id, data: data as never, context: ctx, draft: false })
     : payload.create({ collection, data: data as never, context: ctx })
+}
+
+/* WordPress dates (GMT), applied at the end: Payload stamps createdAt/updatedAt itself on every write. */
+type Dated = { created: string; updated: string }
+const DATED = ['posts', 'pages', 'ciclos', 'media', 'documentos'] as const
+const dates = Object.fromEntries(DATED.map((c) => [c, new Map<number, Dated>()])) as Record<(typeof DATED)[number], Map<number, Dated>>
+const wpDate = (s?: string) => (s && !s.startsWith('0000') ? new Date(`${s}Z`).toISOString() : null)
+const remember = (collection: (typeof DATED)[number], id: unknown, item: { date_gmt?: string; modified_gmt?: string }) => {
+  const created = wpDate(item.date_gmt)
+  if (created && id) dates[collection].set(Number(id), { created, updated: wpDate(item.modified_gmt) ?? created })
 }
 
 const featured = async (m: number) => {
@@ -537,7 +579,7 @@ for (const p of [...pagesEs].sort((a, b) => depth(a) - depth(b))) {
   const { docs } = await payload.find({
     collection: 'pages',
     where: { 'breadcrumbs.url': { equals: target } },
-    limit: 20,
+    pagination: false,
     depth: 0,
     draft: true,
   })
@@ -557,6 +599,7 @@ for (const p of [...pagesEs].sort((a, b) => depth(a) - depth(b))) {
   if (!doc) continue
   pageIds.set(p.id, doc.id as number)
   pagePaths.set(p.id, target)
+  remember('pages', doc.id, p)
   if (!isHome && target !== url) redirects.push({ from: url, to: target })
 
   // A real Secretaría page wins over a demo procedure on the same URL.
@@ -668,7 +711,10 @@ for (const p of pagesEs.filter((x) => isCourse(x) && pathOf(x.link).split('/').l
       _status: 'published',
     },
   ).catch((e) => warn(`ciclo ${p.slug}: ${describe(e)}`))
-  if (saved) ciclosCount++
+  if (saved) {
+    ciclosCount++
+    remember('ciclos', saved.id, p)
+  }
 }
 log(`ciclos: ${ciclosCount}`)
 
@@ -677,6 +723,67 @@ log(`ciclos: ${ciclosCount}`)
 const { docs: blogs } = await payload.find({ collection: 'blogs', limit: 50, depth: 0 })
 const mainBlog = blogs.find((b) => !b.ruta)
 const importedPosts = new Set<number>()
+
+/**
+ * Areas and cycles of a post. WordPress has no such taxonomy: the area blogs file posts under
+ * categories named after their cycles, and the main and international blogs use tags for them.
+ * A post in an area blog belongs to that area, and only takes cycles of it ("fotografía" in the
+ * fashion blog is not the photography cycle).
+ */
+const CICLO_TERMS: Record<string, string> = {
+  animacion: 'animacion',
+  'grafica-impresa': 'grafica-impresa',
+  'grafica-interactiva': 'grafica-interactiva',
+  ilustracion: 'ilustracion',
+  grabado: 'grabado-y-estampacion',
+  fotografia: 'fotografia-artistica',
+  'diseno-de-mobiliario': 'mobiliario',
+  'diseno-mobiliario': 'mobiliario',
+  'modelismo-y-maquetismo': 'modelismo-y-maquetismo',
+  'modelismo-industrial': 'modelismo-industrial',
+  'modelismo-industrial-producto': 'modelismo-industrial',
+  'arquitectura-efimera': 'arquitectura-efimera',
+  escaparatismo: 'escaparatismo',
+  'proyectos-y-direccion-de-obras-de-decoracion': 'proyectos-y-direccion-de-obras-de-decoracion',
+  estilismo: 'estilismo-de-indumentaria',
+  modelismo: 'modelismo-de-indumentaria',
+}
+const AREA_TERMS: Record<string, string> = {
+  'diseno-grafico': 'diseno-grafico',
+  grafica: 'diseno-grafico',
+  'diseno-industrial': 'area-de-diseno-industrial',
+  industrial: 'area-de-diseno-industrial',
+  producto: 'area-de-diseno-industrial',
+  'diseno-de-interiores': 'diseno-de-interiores',
+  interiores: 'diseno-de-interiores',
+  moda: 'diseno-de-moda',
+  'fashion-design': 'diseno-de-moda',
+}
+const { docs: allCiclos } = await payload.find({ collection: 'ciclos', limit: 200, depth: 0, draft: true, pagination: false })
+const idOf = (v: unknown) => (v && typeof v === 'object' ? (v as { id: number }).id : (v as number | null | undefined))
+const termSlugs = new Map<string, string>() // `${site}:c|t${wpId}` → slug
+for (const site of SITES) {
+  for (const c of await read<WPTerm>(site, 'categories')) termSlugs.set(`${site}:c${c.id}`, c.slug)
+  for (const t of await read<WPTerm>(site, 'tags')) termSlugs.set(`${site}:t${t.id}`, t.slug)
+}
+function taxonomy(site: string, p: WPItem, blogArea: number | null | undefined) {
+  const slugs = [...(p.categories ?? []).map((id) => `${site}:c${id}`), ...(p.tags ?? []).map((id) => `${site}:t${id}`)]
+    .map((k) => termSlugs.get(k))
+    .filter((s): s is string => !!s)
+  const areaIds = new Set<number>(blogArea ? [blogArea] : [])
+  const cicloIds = new Set<number>()
+  for (const s of slugs) {
+    const ciclo = allCiclos.find((c) => c.slug === CICLO_TERMS[s])
+    const cicloArea = idOf(ciclo?.area)
+    if (ciclo && cicloArea && (!blogArea || cicloArea === blogArea)) {
+      cicloIds.add(ciclo.id as number)
+      areaIds.add(cicloArea)
+    }
+    const area = areas.find((a) => a.slug === AREA_TERMS[s])
+    if (area && !blogArea) areaIds.add(area.id as number)
+  }
+  return { areas: [...areaIds], ciclos: [...cicloIds] }
+}
 
 for (const site of SITES) {
   const blog = site === 'main' ? mainBlog : blogs.find((b) => b.ruta === site)
@@ -713,6 +820,7 @@ for (const site of SITES) {
           imagenDestacada,
           blog: blog.id,
           categorias: (p.categories ?? []).map((c) => categoryIds.get(`${site}:${c}`)).filter(Boolean),
+          ...taxonomy(site, p, idOf(blog.area)),
           publishedAt: new Date(`${p.date_gmt}Z`).toISOString(),
           _status: 'published',
         },
@@ -720,6 +828,7 @@ for (const site of SITES) {
     )
     if (!doc) continue
     importedPosts.add(doc.id as number)
+    remember('posts', doc.id, p)
     if (slug !== p.slug) redirects.push({ from: pathOf(p.link), to: pathOf(p.link).replace(/[^/]+$/, slug) })
   }
   log(`posts ${site}: ${posts.length}`)
@@ -744,7 +853,7 @@ for (const p of pagesEn) {
     continue
   }
   if (target.page) {
-    const { docs } = await payload.find({ collection: 'pages', where: { 'breadcrumbs.url': { equals: target.page } }, limit: 20, depth: 0 })
+    const { docs } = await payload.find({ collection: 'pages', where: { 'breadcrumbs.url': { equals: target.page } }, pagination: false, depth: 0 })
     const page = docs.find((d) => d.breadcrumbs?.at(-1)?.url === target.page)
     if (!page) {
       untranslated.push(from)
@@ -822,7 +931,7 @@ for (const r0 of redirects) {
 }
 log(`redirecciones: ${redirects.length}`)
 
-/* ================================================================== 6. prune demo content */
+/* ================================================================== 6. prune */
 
 if (prune) {
   const { docs: allPosts } = await payload.find({ collection: 'posts', limit: 5000, depth: 0, draft: true, select: { slug: true } })
@@ -837,6 +946,70 @@ if (prune) {
     .sort((a, b) => (b.breadcrumbs?.length ?? 0) - (a.breadcrumbs?.length ?? 0))
   for (const p of stalePages) await payload.delete({ collection: 'pages', id: p.id, context: ctx })
   log(`demo eliminada: ${stalePosts.length} posts, ${stalePages.length} páginas`)
+
+  await saveMap()
+  await pruneDatabase(payload, { log })
+}
+
+/* ================================================================== 7. links */
+
+/**
+ * Every link stored in rich text, in every locale and version, made relative when it points at the
+ * site: rows this run did not rewrite (English copies nested-docs keeps of Spanish blocks) included.
+ */
+{
+  const db = (payload.db as unknown as { drizzle: { execute: (q: unknown) => Promise<{ rows: Record<string, unknown>[] }> } }).drizzle
+  const cols = (
+    await db.execute(sql`select table_name tbl, column_name col from information_schema.columns
+      where table_schema = 'public' and data_type = 'jsonb' and table_name not like 'payload\_%' and table_name not like 'forms%'`)
+  ).rows as { tbl: string; col: string }[]
+  const fix = (u: string) => encodePath(ORIGIN.test(u) ? localHref(u) : u)
+  let changed = 0
+  for (const { tbl, col } of cols) {
+    const rows = (
+      await db.execute(sql`select id, ${sql.identifier(col)}::text t from ${sql.identifier(tbl)}
+        where ${sql.identifier(col)}::text ~ '"url": "(%2F|https?://(www\.)?artediez\.es)'`)
+    ).rows as { id: string | number; t: string }[]
+    for (const r of rows) {
+      const t = r.t.replace(/"url": "([^"]*)"/g, (m, u: string) => `"url": ${JSON.stringify(fix(u))}`)
+      if (t === r.t) continue
+      await db.execute(sql`update ${sql.identifier(tbl)} set ${sql.identifier(col)} = ${t}::jsonb where id = ${r.id}`)
+      changed++
+    }
+  }
+  log(`enlaces normalizados en ${changed} textos`)
+}
+
+/* ================================================================== 8. original dates */
+
+{
+  const fileDates = new Map<string, WPMedia>() // any rendition URL → its attachment
+  for (const m of mediaById.values()) {
+    fileDates.set(m.source_url, m)
+    for (const size of Object.values(m.media_details?.sizes ?? {})) fileDates.set(size.source_url, m)
+  }
+  const current: Record<string, number> = existsSync(MAP_FILE) ? JSON.parse(await readFile(MAP_FILE, 'utf8')) : uploaded
+  for (const [key, id] of Object.entries(current)) {
+    const i = key.indexOf(':')
+    const m = fileDates.get(key.slice(i + 1))
+    if (m) remember(key.slice(0, i) as 'media' | 'documentos', id, m)
+  }
+
+  const db = (payload.db as unknown as { drizzle: { execute: (q: unknown) => Promise<unknown> } }).drizzle
+  for (const collection of DATED) {
+    const rows = [...dates[collection]].map(([id, d]) => sql`(${id}::int, ${d.created}::timestamptz, ${d.updated}::timestamptz)`)
+    for (let i = 0; i < rows.length; i += 500) {
+      const values = sql.join(rows.slice(i, i + 500), sql`, `)
+      await db.execute(
+        sql`update ${sql.identifier(collection)} t set created_at = v.c, updated_at = v.u from (values ${values}) v(id, c, u) where t.id = v.id`,
+      )
+      if (collection === 'posts' || collection === 'pages' || collection === 'ciclos')
+        await db.execute(sql`update ${sql.identifier(`_${collection}_v`)} t
+          set created_at = v.c, updated_at = v.u, version_created_at = v.c, version_updated_at = v.u
+          from (values ${values}) v(id, c, u) where t.parent_id = v.id`)
+    }
+  }
+  log(`fechas originales: ${DATED.map((c) => `${dates[c].size} ${c}`).join(', ')}`)
 }
 
 if (missing.count) warn(`${missing.count} files unavailable (images dropped, PDF links kept to the old URL). First ones:\n  ${missing.sample.join('\n  ')}`)

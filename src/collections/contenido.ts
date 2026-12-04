@@ -16,6 +16,17 @@ const alumnoSoloBorrador: CollectionBeforeChangeHook = ({ data, req }) => {
   return data
 }
 
+/**
+ * The publication date is the one shown on the site and in the post's URL: set it on the first
+ * publish when the editor left it empty, and never touch it afterwards (imported posts keep the
+ * original WordPress date).
+ */
+const fechaAlPublicar: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
+  if (data._status === 'published' && !data.publishedAt && !originalDoc?.publishedAt)
+    data.publishedAt = new Date().toISOString()
+  return data
+}
+
 /* ------------------------------------------------------------------ Posts */
 
 export const Posts: CollectionConfig = {
@@ -33,7 +44,7 @@ export const Posts: CollectionConfig = {
     update: scoped({ full: ['editor'], areaField: 'areas', ownerField: 'autor' }),
     delete: scoped({ full: ['editor'], areaField: 'areas' }),
   },
-  hooks: { beforeChange: [alumnoSoloBorrador], ...revalidateCollection('posts') },
+  hooks: { beforeChange: [alumnoSoloBorrador, fechaAlPublicar], ...revalidateCollection('posts') },
   fields: [
     { name: 'titulo', type: 'text', required: true, localized: true },
     slugField(),

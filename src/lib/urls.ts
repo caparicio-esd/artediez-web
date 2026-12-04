@@ -37,8 +37,19 @@ export const imgSrc = (m: unknown, size?: 'thumbnail' | 'card' | 'hero') => {
   return url ? relUrl(url) : null
 }
 
-/** Strips the origin from a Payload URL (`http://host:port/api/...` → `/api/...`). */
-export const relUrl = (url?: string | null) => (url ? url.replace(/^https?:\/\/[^/]+(?=\/)/, '') : '#')
+/**
+ * Origins that are this site: the configured public URL and any localhost port. Links to them are
+ * made relative; any other origin (a bucket or CDN set in S3_PUBLIC_URL, an external site) is kept.
+ */
+const OWN_ORIGIN = new RegExp(
+  `^(?:https?://(?:localhost|127\\.0\\.0\\.1)(?::\\d+)?|${(process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000')
+    .replace(/\/+$/, '')
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?=/|$)`,
+  'i',
+)
+
+/** Makes a link to this site relative (`http://host:port/api/...` → `/api/...`); other origins stay absolute. */
+export const relUrl = (url?: string | null) => (url ? url.replace(OWN_ORIGIN, '') || '/' : '#')
 
 /** Stable colour for cards with neither colour nor image (current site palette). */
 const PALETA = ['#b59a01', '#e002d8', '#548dbf', '#39dd02', '#db021b', '#c05114', '#6b3fa0', '#0e9aa7']

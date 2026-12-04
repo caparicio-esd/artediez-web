@@ -40,20 +40,29 @@ pnpm export:wp     # downloads posts, pages, categories and media metadata to da
 pnpm seed:wp       # imports them; images and PDFs are downloaded once and uploaded to media/documentos
 ```
 
-Run `pnpm seed` and `pnpm seed:demo` first: the importer relies on the areas, blogs, menu and footer they create. It is idempotent (matches by slug/path and updates in place; `data/wp/uploaded.json` remembers uploaded files) and, unless you pass `--no-prune`, deletes demo posts and pages that do not exist on the real site. `pnpm export:wp --refresh` re-downloads the JSON.
+Run `pnpm seed` and `pnpm seed:demo` first: the importer relies on the areas, blogs, menu and footer they create. It is idempotent (matches by slug/path and updates in place; `data/wp/uploaded.json` remembers uploaded files) and, unless you pass `--no-prune`, ends with a prune (below) that leaves only the imported content. `pnpm export:wp --refresh` re-downloads the JSON.
 
 What it imports:
 
 - **Pages** with the same nested paths as WordPress, the HTML converted to Lexical (tables included).
 - **Courses**: each `/oferta-educativa/<area>/<ciclo>` page becomes a cycle, parsed into qualification, duration, ECTS, schedule, placements, careers, description and the **hours table** (modules).
-- **Posts** of the main blog and the six area blogs, with dates, categories and featured image.
-- **Images** referenced by the content and **PDFs** linked from it (artediez.es and public bulletins), with links rewritten to the new URLs.
+- **Posts** of the main blog and the six area blogs, with their categories and featured image, plus **areas and cycles**. WordPress has no such taxonomy: they come from the blog (each area blog belongs to its area) and from the categories and tags named after a cycle or area (`ilustracion`, `escaparatismo`, `diseno-de-interiores`…; table in `src/seed/import-wp.ts`). Tags themselves are not imported. Pages have no taxonomy, in WordPress or here.
+- **Original dates**: posts keep their WordPress publication date (`publishedAt`, also used in their URL), and posts, pages, cycles and files keep WordPress's creation and modification dates as `createdAt`/`updatedAt`. A post published from the admin without a date gets today's on its first publish.
+- **Images** referenced by the content and **PDFs** linked from it (artediez.es and public bulletins), with links rewritten to the new URLs. Links to the site itself are stored relative (`/oferta-educativa/…`, `/api/documentos/file/…`); only external sites keep an absolute URL.
 - **Home slider** images.
 - **English pages** (WPML) into the `en` locale of the matching page or cycle, plus a redirect from each old English URL (`/en/courses/…`) to its new one. English pages with no Spanish counterpart are listed in the import log.
 
-**Images and PDFs.** artediez.es answers automated requests for `wp-content/uploads` with an anti-bot page, so the importer cannot download most files (it checks each download's real type, skips the blocked ones, keeps their links pointing at the old URLs and prints a count). Put a copy of the site's `wp-content/uploads` folder (hosting backup or FTP) in `data/wp/uploads/`, or point `WP_UPLOADS_DIR` at it, and run `pnpm seed:wp` again: files are then read from disk, with the same layout as on the server (`2024/05/x.jpg`, `sites/5/…` for the area blogs).
+**Images and PDFs.** artediez.es answers automated requests for `wp-content/uploads` with an anti-bot page, so the importer cannot download most files (it checks each download's real type, skips the blocked ones and prints a count). Links to files it could not import keep their relative WordPress path (`/wp-content/uploads/…`), which `next.config.ts` redirects to `LEGACY_FILES_URL` (default `https://artediez.es`; empty = no redirect). Put a copy of the site's `wp-content/uploads` folder (hosting backup or FTP) in `data/wp/uploads/`, or point `WP_UPLOADS_DIR` at it, and run `pnpm seed:wp` again: files are then read from disk, with the same layout as on the server (`2024/05/x.jpg`, `sites/5/…` for the area blogs).
 
-Not imported: navigation menus (not public in the API; the demo seed builds them), comments, and final projects (`proyectos` keeps demo entries until real ones are loaded).
+Not imported: navigation menus (not public in the API; the demo seed builds them), comments, tags, final projects and Erasmus partners (none on the current site's API).
+
+**Pruning** (`pnpm db:prune`, `--dry-run` to only report; `pnpm seed:wp` runs it at the end; code in `src/seed/prune.ts`):
+
+- removes the demo content with no counterpart on artediez.es: the six demo final projects, the four demo partners, the `premios` categories and the *Artes del Libro* area (only when nothing real uses them), and the placeholder images of the home slider and headers;
+- keeps only the latest version of each document (plus its latest published one, if the latest is a draft);
+- deletes images and PDFs that nothing references (fields, rich text, links), files under `uploads/` without a record, and stale entries of `data/wp/uploaded.json`.
+
+Back up first if the admin has content of its own (`docker compose exec postgres pg_dump -U artediez -Fc artediez > backup.dump`): unreferenced uploads go too.
 
 ### Import status (December 2026)
 
@@ -63,7 +72,7 @@ Known gaps:
 
 - **Images and PDFs**: 4,213 of about 4,300 files could not be downloaded, almost all blocked by the anti-bot page. Missing images are dropped and PDF links still point at artediez.es. This is fixed by the uploads copy described above; no copy is available yet.
 - **English pages without a Spanish counterpart**: `/en/home/admission/4`, `5`, `7`, `8`, `9` and `10` (schedules, placement allocation, objectives and academic structure, work experience…) are not imported. They need a matching Spanish page, or an entry in the `EN` table of `src/seed/import-wp.ts`.
-- **Final projects** (`/proyectos`) still show demo data.
+- **Final projects** (`/proyectos`), **Erasmus partners** and the **home slider and headers** are empty: the demo was pruned and artediez.es has no data for them (the slider images are behind the anti-bot page). They are loaded from the admin, or by the importer once the uploads copy is available.
 - **Dead links in the original content** (full list in the content report below): links point at posts that do not exist on artediez.es either, at the separate Paperback magazine site, or at Registrar's office pages under their old slugs. Examples (e.g. `/blog/premios/premio-a-la-excelencia-europea-2007`, `/blog/proceso-admision-2025-2026`, `/blog/proyectos/poemario-ilustrado-zaida-escobar-morales`). They 404 here too and must be fixed or removed in the CMS.
 - **Live Preview** has been checked through the preview route, not yet visually inside the admin.
 
@@ -180,7 +189,7 @@ pnpm build        # needs the database running and internet access (Google Fonts
 pnpm start        # serves the build on port 3000 (or: pnpm start -p 3001)
 ```
 
-Image and PDF URLs are served relative (`/api/media/file/…`), so they work even if `NEXT_PUBLIC_SERVER_URL` points to another port.
+Links to the site itself are rendered relative (`/api/media/file/…`, `/blog/…`), so they work even if `NEXT_PUBLIC_SERVER_URL` points to another port. Only origins set in the environment stay absolute: the bucket or CDN in `S3_PUBLIC_URL`, and `LEGACY_FILES_URL` for old WordPress files.
 
 `next.config.ts` uses `output: 'standalone'`: the self-contained output lands in `.next/standalone` (`node .next/standalone/server.js`, after copying `public/` and `.next/static/`). Uploads live in `uploads/`, outside the build, unless `MEDIA_STORAGE=s3` (see [Media storage](#media-storage-media_storage)).
 
@@ -197,6 +206,7 @@ In development Payload syncs the schema to the database automatically (*push*). 
 | `pnpm seed` / `pnpm seed:demo` | Base data / demo content |
 | `pnpm export:wp` / `pnpm seed:wp` | Export / import the real artediez.es content |
 | `pnpm media:sync` | Copy `uploads/` to the S3/R2 bucket (`--dry-run` to list only) |
+| `pnpm db:prune` | Remove demo leftovers, old versions and unreferenced files (`--dry-run` to report only) |
 | `pnpm generate:types` / `pnpm generate:importmap` | Regenerate `payload-types.ts` / the admin import map |
 | `pnpm db:up` / `pnpm db:down` | Start / stop Postgres in Docker |
 
@@ -226,6 +236,7 @@ src/
   seed/demo.ts             demo content (pnpm seed:demo)
   seed/demo-secciones.ts   pages, procedures, cycles, projects and partners linked from the menu
   seed/import-wp.ts        import of the real content (pnpm seed:wp)
+  seed/prune.ts            database prune (pnpm db:prune, end of seed:wp)
 scripts/wp-export.mjs      export of artediez.es through the WordPress REST API (pnpm export:wp)
 scripts/content-*.{ts,py}, link-check.py   content report (reports/informe-contenido.xlsx)
   components/admin/        admin UI: dashboard, branding, fonts and account menu
