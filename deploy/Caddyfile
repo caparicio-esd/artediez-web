@@ -4,6 +4,13 @@
 #   SITE_ADDRESS=:80               TLS_MODE=auto  → plain HTTP, no certificate
 # Both certificate modes need ports 80 and 443 open to the internet.
 
+{
+	# Browsers send no SNI (server name) when connecting to an IP address, and inside Docker Caddy
+	# cannot match the certificate by the local address either: without this the TLS handshake
+	# fails ("internal error", ERR_SSL_PROTOCOL_ERROR). Harmless for a domain.
+	default_sni {$SITE_ADDRESS}
+}
+
 # Domain: Caddy's automatic HTTPS, nothing to add.
 (tls-auto) {
 }
