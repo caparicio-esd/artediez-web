@@ -152,6 +152,27 @@ python3 scripts/content-report.py data/report/inventory.json data/report/links.j
 
 `content-inventory.ts` reads each document in both languages with fallback off, so it can tell a real translation from a missing one or a copy of the Spanish text. `link-check.py` crawls from every inventory URL in both languages, without following redirects, and requests external sites only with `--external` (never artediez.es). The spreadsheet's summary sheet uses formulas over the other sheets, so it updates if rows are edited.
 
+## Media storage (`MEDIA_STORAGE`)
+
+Uploaded files (images, PDFs and the CVs sent with job applications) can live in two places, chosen with `MEDIA_STORAGE` in `.env`:
+
+| Value | Where | When |
+|---|---|---|
+| `local` (default) | On disk, `uploads/media`, `uploads/documentos`, `uploads/candidaturas` (not in git) | Development, or a single server with a persistent volume |
+| `s3` | An S3-compatible bucket (Cloudflare R2, AWS S3, MinIO), folders `media/`, `documentos/`, `candidaturas/` | Staging/production, several instances, or when the files shouldn't live on the app server |
+
+The switch is in `src/lib/storage.ts` (Payload's `@payloadcms/storage-s3` adapter). To move to a bucket:
+
+1. Fill `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and, for R2 or MinIO, `S3_ENDPOINT` (see `.env.example`).
+2. `pnpm media:sync --dry-run`, then `pnpm media:sync`: copies `uploads/*` to the bucket under the same names. It skips files already there with the same size, deletes nothing and can be re-run.
+3. Set `MEDIA_STORAGE=s3` and restart.
+
+Going back is setting `local` again: new uploads made while on `s3` exist only in the bucket.
+
+Files are still served through Payload (`/api/<collection>/file/…`), so access rules keep working and CVs stay private. With `S3_PUBLIC_URL` set (the bucket's public URL or its CDN), images and PDFs link there directly; CVs never do.
+
+Switching modes doesn't change the database: the adapter's `prefix` column is always created (`alwaysInsertFields`). With `MEDIA_STORAGE=s3` and a missing `S3_*` value, the app refuses to start and says which one.
+
 ## Production build
 
 ```bash
@@ -161,7 +182,7 @@ pnpm start        # serves the build on port 3000 (or: pnpm start -p 3001)
 
 Image and PDF URLs are served relative (`/api/media/file/…`), so they work even if `NEXT_PUBLIC_SERVER_URL` points to another port.
 
-`next.config.ts` uses `output: 'standalone'`: the self-contained output lands in `.next/standalone` (`node .next/standalone/server.js`, after copying `public/` and `.next/static/`). Uploads live in `uploads/`, outside the build.
+`next.config.ts` uses `output: 'standalone'`: the self-contained output lands in `.next/standalone` (`node .next/standalone/server.js`, after copying `public/` and `.next/static/`). Uploads live in `uploads/`, outside the build, unless `MEDIA_STORAGE=s3` (see [Media storage](#media-storage-media_storage)).
 
 In development Payload syncs the schema to the database automatically (*push*). Before staging/production, switch to migrations: `pnpm payload migrate:create` and `pnpm payload migrate`.
 
@@ -175,6 +196,7 @@ In development Payload syncs the schema to the database automatically (*push*). 
 | `pnpm test` | Integration (Vitest) + end-to-end (Playwright) tests |
 | `pnpm seed` / `pnpm seed:demo` | Base data / demo content |
 | `pnpm export:wp` / `pnpm seed:wp` | Export / import the real artediez.es content |
+| `pnpm media:sync` | Copy `uploads/` to the S3/R2 bucket (`--dry-run` to list only) |
 | `pnpm generate:types` / `pnpm generate:importmap` | Regenerate `payload-types.ts` / the admin import map |
 | `pnpm db:up` / `pnpm db:down` | Start / stop Postgres in Docker |
 
@@ -197,6 +219,7 @@ src/
   lib/queries.ts           front-end reads (Local API, locale + draft aware, tag cache per locale)
   lib/i18n.ts              locales, localePath(), interface strings
   lib/request.ts           request locale (next/root-params) and draft mode
+  lib/storage.ts           MEDIA_STORAGE: uploads on disk or in an S3/R2 bucket
   lib/urls.ts              canonical URLs (posts, cycles), dates and images
   proxy.ts                 locale routing (/ → es, /en → en)
   seed/index.ts            base data

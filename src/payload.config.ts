@@ -19,6 +19,7 @@ import { Ciclos, Pages, Partners, Posts, Proyectos, Tramites } from './collectio
 import { Ajustes, Footer, Header, Portada } from './globals'
 import { withLabels } from './fields/admin'
 import { verifyTurnstile } from './hooks/turnstile'
+import { mediaStorage } from './lib/storage'
 import { PREVIEW_COLLECTIONS, PREVIEW_GLOBALS, previewUrl } from './lib/previewUrl'
 
 const filename = fileURLToPath(import.meta.url)
@@ -149,6 +150,8 @@ export default buildConfig({
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
 
   plugins: [
+    // uploads on disk or in an S3/R2 bucket, by MEDIA_STORAGE (src/lib/storage.ts)
+    mediaStorage(),
     nestedDocsPlugin({
       collections: ['pages'],
       generateLabel: (_, doc) => String(doc.titulo ?? ''),

@@ -19,11 +19,13 @@
     "seed": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed/index.ts",
     "seed:demo": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed/demo.ts",
     "export:wp": "node scripts/wp-export.mjs",
+    "media:sync": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/media-sync.ts",
     "seed:wp": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed/import-wp.ts",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1184.0",
     "@payloadcms/db-postgres": "3.94.2",
     "@payloadcms/live-preview-react": "3.94.2",
     "@payloadcms/next": "3.94.2",
@@ -32,6 +34,7 @@
     "@payloadcms/plugin-redirects": "3.94.2",
     "@payloadcms/plugin-seo": "3.94.2",
     "@payloadcms/richtext-lexical": "3.94.2",
+    "@payloadcms/storage-s3": "3.94.2",
     "@payloadcms/translations": "3.94.2",
     "@payloadcms/ui": "3.94.2",
     "cross-env": "^7.0.3",

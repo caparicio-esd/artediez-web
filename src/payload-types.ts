@@ -365,6 +365,8 @@ export interface Media {
    * Obligatorio por accesibilidad: describe la imagen.
    */
   alt: string;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -414,6 +416,8 @@ export interface Documento {
     'institucional' | 'normativa' | 'formulario' | 'horario' | 'calendario' | 'plan-estudios' | 'folleto' | 'protocolo';
   curso?: (number | null) | CursosAcademico;
   descripcion?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -844,6 +848,8 @@ export interface Candidatura {
   ciclo?: (number | null) | Ciclo;
   mensaje?: string | null;
   consentimiento: boolean;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1661,6 +1667,8 @@ export interface CursosAcademicosSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -1716,6 +1724,8 @@ export interface DocumentosSelect<T extends boolean = true> {
   tipo?: T;
   curso?: T;
   descripcion?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -1739,6 +1749,8 @@ export interface CandidaturasSelect<T extends boolean = true> {
   ciclo?: T;
   mensaje?: T;
   consentimiento?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
