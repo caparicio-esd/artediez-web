@@ -5,7 +5,8 @@ import { NextResponse, type NextRequest } from 'next/server'
  *   /en, /en/…   → served as is (English)
  *   /es, /es/…   → 308 to the unprefixed URL (Spanish is the canonical root)
  *   anything else → rewritten internally to /es/… (the browser URL does not change)
- * The matcher keeps the admin, the API, preview routes, Next internals and files out.
+ * The matcher keeps the admin, the API, the /next-ui explorer, preview routes, Next internals and
+ * files out.
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -24,5 +25,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!(?:admin|api)(?:/|$)|next/|_next/|.*\\.\\w+$).*)'],
+  matcher: ['/((?!(?:admin|api|next-ui)(?:/|$)|next/|_next/|.*\\.\\w+$).*)'],
 }
