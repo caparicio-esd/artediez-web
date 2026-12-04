@@ -63,3 +63,6 @@ Thumbs.db
 # ── Local agent / tooling ─────────────────────────────────────
 /.claude/
 /.codegraph/
+
+# ── Content migration cache (scripts/wp-export.mjs) ──────────
+/data/
