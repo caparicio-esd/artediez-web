@@ -31,6 +31,30 @@ Reseed from scratch: `SEED_FORCE=1 pnpm seed`.
 
 To make local work less fragile, when the server URL is `localhost` the origins `localhost:3000`–`3009` (and `127.0.0.1`) are trusted too (`src/payload.config.ts`). In any other environment only `NEXT_PUBLIC_SERVER_URL` and `EXTRA_ORIGINS` are trusted.
 
+## Real content (import from artediez.es)
+
+The current site is WordPress (multisite + WPML). Its public REST API is exported to a local cache and imported into Payload:
+
+```bash
+pnpm export:wp     # downloads posts, pages, categories and media metadata to data/wp/ (gitignored)
+pnpm seed:wp       # imports them; images and PDFs are downloaded once and uploaded to media/documentos
+```
+
+Run `pnpm seed` and `pnpm seed:demo` first: the importer relies on the areas, blogs, menu and footer they create. It is idempotent (matches by slug/path and updates in place; `data/wp/uploaded.json` remembers uploaded files) and, unless you pass `--no-prune`, deletes demo posts and pages that do not exist on the real site. `pnpm export:wp --refresh` re-downloads the JSON.
+
+What it imports:
+
+- **Pages** with the same nested paths as WordPress, the HTML converted to Lexical (tables included).
+- **Courses**: each `/oferta-educativa/<area>/<ciclo>` page becomes a cycle, parsed into qualification, duration, ECTS, schedule, placements, careers, description and the **hours table** (modules).
+- **Posts** of the main blog and the six area blogs, with dates, categories and featured image.
+- **Images** referenced by the content and **PDFs** linked from it (artediez.es and public bulletins), with links rewritten to the new URLs.
+- **Home slider** images.
+- **English pages** (WPML) into the `en` locale of the matching page or cycle, plus a redirect from each old English URL (`/en/courses/…`) to its new one. English pages with no Spanish counterpart are listed in the import log.
+
+**Images and PDFs.** artediez.es answers automated requests for `wp-content/uploads` with an anti-bot page, so the importer cannot download most files (it checks each download's real type, skips the blocked ones, keeps their links pointing at the old URLs and prints a count). Put a copy of the site's `wp-content/uploads` folder (hosting backup or FTP) in `data/wp/uploads/`, or point `WP_UPLOADS_DIR` at it, and run `pnpm seed:wp` again: files are then read from disk, with the same layout as on the server (`2024/05/x.jpg`, `sites/5/…` for the area blogs).
+
+Not imported: navigation menus (not public in the API; the demo seed builds them), comments, and final projects (`proyectos` keeps demo entries until real ones are loaded).
+
 ## Demo content (replica of artediez.es)
 
 After `pnpm seed`, load the demo content:
@@ -80,6 +104,21 @@ Seeds run outside the server and cannot invalidate its cache. If a production bu
 rm -rf .next/cache/fetch-cache && pnpm build
 ```
 
+## Preview and drafts
+
+Pages, posts, cycles, projects and procedures have drafts with autosave.
+
+- **Preview** (button in the document view) and **Live Preview** (the page beside the editor, refreshed on every autosave) open `/next/preview?collection=…&id=…&locale=…`. That route checks the admin session, turns on Next.js draft mode and redirects to the document's public URL. The target path is computed from the document, never taken from the query string.
+- In draft mode the site reads the latest draft of every document and skips the cache; a yellow banner (hidden inside Live Preview) offers to leave it via `POST /next/exit-preview`.
+
+## Languages
+
+Spanish is served at the root and English under `/en` (`/en/blog/…`, `/en/oferta-educativa/…`). All front-end routes live under `app/(frontend)/[lang]`; `src/proxy.ts` rewrites unprefixed URLs to `/es/…` internally and redirects `/es/…` to the root.
+
+- Content is localized in Payload (`es` default, `en` with fallback to Spanish), so an untranslated field shows the Spanish text.
+- Interface strings are in `src/lib/i18n.ts`. Server components read the locale with `getLocale()` (`next/root-params`) and use the site `Link`, which adds the `/en` prefix.
+- Old URLs stored in **Sistema → Redirecciones** are honoured by the catch-all route before it returns 404.
+
 ## Production build
 
 ```bash
@@ -102,6 +141,7 @@ In development Payload syncs the schema to the database automatically (*push*). 
 | `pnpm lint` | ESLint |
 | `pnpm test` | Integration (Vitest) + end-to-end (Playwright) tests |
 | `pnpm seed` / `pnpm seed:demo` | Base data / demo content |
+| `pnpm export:wp` / `pnpm seed:wp` | Export / import the real artediez.es content |
 | `pnpm generate:types` / `pnpm generate:importmap` | Regenerate `payload-types.ts` / the admin import map |
 | `pnpm db:up` / `pnpm db:down` | Start / stop Postgres in Docker |
 
@@ -121,18 +161,24 @@ src/
   hooks/
     revalidate.ts          Next revalidateTag on publish/edit/delete
     turnstile.ts           anti-bot check on public submissions (x-turnstile-token header)
-  lib/queries.ts           front-end reads (Local API + tag cache; no cache in dev)
+  lib/queries.ts           front-end reads (Local API, locale + draft aware, tag cache per locale)
+  lib/i18n.ts              locales, localePath(), interface strings
+  lib/request.ts           request locale (next/root-params) and draft mode
   lib/urls.ts              canonical URLs (posts, cycles), dates and images
+  proxy.ts                 locale routing (/ → es, /en → en)
   seed/index.ts            base data
   seed/demo.ts             demo content (pnpm seed:demo)
   seed/demo-secciones.ts   pages, procedures, cycles, projects and partners linked from the menu
+  seed/import-wp.ts        import of the real content (pnpm seed:wp)
+scripts/wp-export.mjs      export of artediez.es through the WordPress REST API (pnpm export:wp)
   components/admin/        admin UI: dashboard, branding, fonts and account menu
   components/site/         site: header, footer, slider, cards, blocks, views
   app/(frontend)/
-    (site)/                home, /blog (index, categories, post), /oferta-educativa
+    [lang]/(site)/         home, /blog (index, categories, post), /oferta-educativa
                            (areas and cycle pages), /proyectos, /buscar
-    [...slug]/             catch-all: nested CMS pages, registry office procedures
-                           and area blogs (/<route>, /<route>/yyyy/mm/dd/<slug>)
+    [lang]/[...slug]/      catch-all: nested CMS pages, registry office procedures, area blogs
+                           (/<route>, /<route>/yyyy/mm/dd/<slug>) and stored redirects
+    next/preview, next/exit-preview   draft mode on/off
   app/(payload)/           admin and API (generated by Payload; theme in custom.scss and _list.scss)
 ```
 
@@ -152,11 +198,9 @@ The admin has a custom theme (`custom.scss`, `_list.scss`), dashboard and brandi
 
 ## Next steps
 
-- [ ] Live Preview + `draftMode` for drafts
 - [ ] Host split (`artediez.es` / `cms.artediez.es`) with middleware
 - [ ] SMTP email (`@payloadcms/email-nodemailer`) and account verification
 - [ ] Listmonk hook (subscribers and campaign draft)
 - [ ] GDPR retention jobs (submissions and applications)
-- [ ] Real content: texts, images, hours tables for every cycle and PDFs (the demo uses placeholders)
-- [ ] English version (`/en`) with Payload localization
+- [ ] Real final projects (`proyectos`) and partners; English translations of the remaining pages and posts
 - [ ] Migrations and a production Dockerfile (`output: 'standalone'` is already enabled)
