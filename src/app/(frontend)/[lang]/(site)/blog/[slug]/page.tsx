@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { Banner, Breadcrumbs, Byline, PostTile, RichText } from '@/components/site/parts'
-import { getPostBySlug, getRelatedPosts } from '@/lib/queries'
+import { getPostBySlug, getRedirect, getRelatedPosts } from '@/lib/queries'
+import { localePath } from '@/lib/i18n'
+import { getLocale } from '@/lib/request'
 
 export const dynamicParams = true
 export async function generateStaticParams() {
@@ -18,7 +20,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PostPage({ params }: Props) {
   const { slug } = await params
   const post = await getPostBySlug(slug)
-  if (!post) notFound()
+  if (!post) {
+    // Old URL of a post whose slug changed in the migration (kept in Redirecciones).
+    const from = localePath(`/blog/${slug}`, await getLocale())
+    const to = await getRedirect(from)
+    if (to && to !== from) permanentRedirect(to)
+    notFound()
+  }
   const related = await getRelatedPosts(post.id, 6)
 
   const categorias = (post.categorias ?? []).filter((c) => typeof c === 'object')

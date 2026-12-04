@@ -3,7 +3,7 @@ import config from '@payload-config'
 import { unstable_cache } from 'next/cache'
 import { getPayload, type Where } from 'payload'
 import type { Config } from '@/payload-types'
-import type { Locale } from './i18n'
+import { DEFAULT_LOCALE, type Locale } from './i18n'
 import { getLocale, isDraft } from './request'
 
 /**
@@ -236,14 +236,19 @@ export const getPageByPath = query(
   () => ['pages'],
   async (c, path: string) => {
     const url = `/${path}`
-    const { docs } = await (await payload()).find({
+    const p = await payload()
+    // Paths are matched in the default locale: Payload filters localized fields without
+    // fallback, so a page with no English breadcrumbs would otherwise be missing under /en.
+    const { docs } = await p.find({
       collection: 'pages',
       where: live(c, { 'breadcrumbs.url': { equals: url } }),
       limit: 50,
-      depth: 2,
+      depth: 0,
       ...opts(c),
+      locale: DEFAULT_LOCALE,
     })
-    return docs.find((d) => d.breadcrumbs?.at(-1)?.url === url) ?? null
+    const hit = docs.find((d) => d.breadcrumbs?.at(-1)?.url === url)
+    return hit ? p.findByID({ collection: 'pages', id: hit.id, depth: 2, ...opts(c) }) : null
   },
 )
 
@@ -396,5 +401,26 @@ export const getProyecto = query(
       ...opts(c),
     })
     return docs[0] ?? null
+  },
+)
+
+/* ------------------------------------------------------------------ redirects (old URLs) */
+
+/** Target of a redirect stored in the CMS (Redirecciones), e.g. old WordPress URLs. Null if none. */
+export const getRedirect = query(
+  'redirect',
+  () => ['redirects'],
+  async (_c, from: string) => {
+    const { docs } = await (await payload()).find({
+      collection: 'redirects',
+      where: { from: { in: [from, `${from}/`] } },
+      limit: 1,
+      depth: 1,
+    })
+    const to = docs[0]?.to
+    if (!to) return null
+    if (to.type === 'custom') return to.url ?? null
+    const ref = to.reference?.value
+    return ref && typeof ref === 'object' && 'slug' in ref ? `/${ref.slug}` : null
   },
 )

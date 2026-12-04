@@ -1149,3 +1149,31 @@ hr {
   background: #000;
   color: #ffd400;
 }
+
+/* ------------------------------------------------------------------ rich text from the CMS (imported content) */
+.entry-content .rt-img {
+  max-width: 100%;
+  height: auto;
+}
+.entry-content table {
+  width: 100%;
+  margin: 1.5em 0;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.entry-content th,
+.entry-content td {
+  padding: 6px 8px;
+  border: 1px solid #ddd;
+  text-align: left;
+  vertical-align: top;
+}
+.entry-content tr:nth-child(odd) td {
+  background: #f6f6f6;
+}
+.entry-content blockquote {
+  margin: 1.5em 0;
+  padding-left: 1em;
+  border-left: 3px solid #ccc;
+  color: #555;
+}

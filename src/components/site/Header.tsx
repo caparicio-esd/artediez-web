@@ -22,7 +22,12 @@ export const linkHref = (l: Pick<NavLink, 'tipo' | 'url' | 'referencia'>): strin
 }
 
 const A = ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) =>
-  /^https?:/.test(href) ? (
+  href === '#' ? (
+    // A menu heading with no page of its own (it only opens its submenu).
+    <span className={className} tabIndex={0}>
+      {children}
+    </span>
+  ) : /^https?:/.test(href) ? (
     <a href={href} className={className} target="_blank" rel="noreferrer">
       {children}
     </a>

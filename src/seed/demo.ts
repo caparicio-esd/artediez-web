@@ -468,7 +468,7 @@ if (!header.nav?.length || process.env.SEED_FORCE === '1') {
           ],
         },
         {
-          ...L('Estudiantes', '/estudiantes'),
+          ...L('Estudiantes', ''),
           children: [
             L('Inscripción bolsa de empleo', '/inscripcion-bolsa-de-empleo'),
             L('Biblioteca', '/biblioteca'),

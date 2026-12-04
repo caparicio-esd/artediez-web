@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
-import { notFound, redirect } from 'next/navigation'
+import { notFound, permanentRedirect, redirect } from 'next/navigation'
 import { BlogIndexView, BlogPostView, PageView, TramiteView } from '@/components/site/views'
-import { getBlogByRuta, getBlogPost, getPageByPath, getTramite } from '@/lib/queries'
+import { getBlogByRuta, getBlogPost, getPageByPath, getRedirect, getTramite } from '@/lib/queries'
 import { localePath } from '@/lib/i18n'
 import { getDict, getLocale } from '@/lib/request'
 
@@ -77,7 +77,13 @@ export default async function CatchAll({ params }: Props) {
       return <TramiteView tramite={r.tramite} />
     case 'page':
       return <PageView page={r.page} />
-    default:
+    default: {
+      // Old URLs (e.g. the previous WordPress English site) kept in the CMS's Redirecciones.
+      const locale = await getLocale()
+      const from = localePath(`/${seg.join('/')}`, locale)
+      const to = await getRedirect(from)
+      if (to && to !== from) permanentRedirect(to)
       notFound()
+    }
   }
 }

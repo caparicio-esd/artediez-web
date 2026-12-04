@@ -1,10 +1,11 @@
-import { RichText as LexicalRichText } from '@payloadcms/richtext-lexical/react'
+import { type JSXConvertersFunction, RichText as LexicalRichText } from '@payloadcms/richtext-lexical/react'
 import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical'
 import { Link } from '@/components/site/Link'
-import type { Categoria, Post } from '@/payload-types'
+import type { Categoria, Media, Post } from '@/payload-types'
 import { getGlobal } from '@/lib/queries'
-import { getDict } from '@/lib/request'
-import { colorFor, fechaCorta, imgSrc, postUrl } from '@/lib/urls'
+import { getDict, getLocale } from '@/lib/request'
+import { colorFor, fechaCorta, imgSrc, postUrl, relUrl } from '@/lib/urls'
+import { localePath } from '@/lib/i18n'
 
 /* ------------------------------------------------------------------ banner */
 
@@ -111,9 +112,46 @@ export async function BlogCard({ post }: { post: Post }) {
 
 /* ------------------------------------------------------------------ rich text */
 
-export function RichText({ data, className = 'entry-content' }: { data?: unknown; className?: string }) {
+/**
+ * CMS rich text. Images use relative URLs (any host/port) at a web size; internal links get the
+ * locale prefix on the English site; external links open in a new tab.
+ */
+export async function RichText({ data, className = 'entry-content' }: { data?: unknown; className?: string }) {
   if (!data || typeof data !== 'object') return null
-  return <LexicalRichText data={data as SerializedEditorState} className={className} />
+  const locale = await getLocale()
+  const converters: JSXConvertersFunction = ({ defaultConverters }) => ({
+    ...defaultConverters,
+    upload: ({ node }) => {
+      const doc = (node as { value?: unknown }).value as Media | undefined
+      if (!doc || typeof doc !== 'object') return null
+      if (!doc.mimeType?.startsWith('image')) {
+        return <a href={relUrl(doc.url)}>{doc.filename}</a>
+      }
+      return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          className="rt-img"
+          src={imgSrc(doc, 'hero') ?? relUrl(doc.url)}
+          alt={doc.alt ?? ''}
+          width={doc.width ?? undefined}
+          height={doc.height ?? undefined}
+          loading="lazy"
+          decoding="async"
+        />
+      )
+    },
+    link: ({ node, nodesToJSX }) => {
+      const f = node.fields
+      const url = f.url ?? '#'
+      const external = /^https?:/.test(url)
+      return (
+        <a href={external ? url : localePath(url, locale)} {...(external || f.newTab ? { target: '_blank', rel: 'noreferrer' } : {})}>
+          {nodesToJSX({ nodes: node.children })}
+        </a>
+      )
+    },
+  })
+  return <LexicalRichText data={data as SerializedEditorState} className={className} converters={converters} />
 }
 
 export async function Byline({ post }: { post: Post }) {
