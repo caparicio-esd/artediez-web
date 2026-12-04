@@ -519,6 +519,26 @@ export interface Ciclo {
   turno?: string | null;
   practicas?: string | null;
   resumen?: string | null;
+  imagen?: (number | null) | Media;
+  modulos?:
+    | {
+        nombre: string;
+        curso?: ('1' | '2') | null;
+        horas?: number | null;
+        tipo?: ('semanal' | 'total') | null;
+        id?: string | null;
+      }[]
+    | null;
+  planEstudios?: (number | null) | Documento;
+  folleto?: (number | null) | Documento;
+  horarios?:
+    | {
+        curso?: (number | null) | CursosAcademico;
+        grupo?: string | null;
+        documento?: (number | null) | Documento;
+        id?: string | null;
+      }[]
+    | null;
   descripcion?: {
     root: {
       type: string;
@@ -534,32 +554,9 @@ export interface Ciclo {
     };
     [k: string]: unknown;
   } | null;
-  modulos?:
-    | {
-        nombre: string;
-        curso?: ('1' | '2') | null;
-        /**
-         * Horas semanales (o totales si es un módulo de horas totales).
-         */
-        horas?: number | null;
-        tipo?: ('semanal' | 'total') | null;
-        id?: string | null;
-      }[]
-    | null;
   salidas?:
     | {
         texto: string;
-        id?: string | null;
-      }[]
-    | null;
-  imagen?: (number | null) | Media;
-  planEstudios?: (number | null) | Documento;
-  folleto?: (number | null) | Documento;
-  horarios?:
-    | {
-        curso?: (number | null) | CursosAcademico;
-        grupo?: string | null;
-        documento?: (number | null) | Documento;
         id?: string | null;
       }[]
     | null;
@@ -1502,7 +1499,7 @@ export interface CiclosSelect<T extends boolean = true> {
   turno?: T;
   practicas?: T;
   resumen?: T;
-  descripcion?: T;
+  imagen?: T;
   modulos?:
     | T
     | {
@@ -1512,13 +1509,6 @@ export interface CiclosSelect<T extends boolean = true> {
         tipo?: T;
         id?: T;
       };
-  salidas?:
-    | T
-    | {
-        texto?: T;
-        id?: T;
-      };
-  imagen?: T;
   planEstudios?: T;
   folleto?: T;
   horarios?:
@@ -1527,6 +1517,13 @@ export interface CiclosSelect<T extends boolean = true> {
         curso?: T;
         grupo?: T;
         documento?: T;
+        id?: T;
+      };
+  descripcion?: T;
+  salidas?:
+    | T
+    | {
+        texto?: T;
         id?: T;
       };
   proyectos?: T;
