@@ -1,61 +1,96 @@
 // ============================================================================
-// Collection list views: header, search, table and pagination.
-// Uses the tokens defined in custom.scss (--adz-*).
+// Collection list views: header, search bar, dense card table and pagination.
+// Consumes the shared design tokens declared in custom.scss (--adz-*).
 // ============================================================================
 
-/* ------------------------------------------------------------- header */
+/* ------------------------------------------------------------------ header */
 
 .collection-list__wrap {
-  --adz-row-h: 40px;
+  --adz-row-h: 42px;
 }
 
 .list-header {
-  // Payload's spacing assumed its taller header; with the 48px app bar the title sat flush under it
+  // Generous gap under the sticky 48px dark app bar
   padding-top: 24px;
-  padding-bottom: calc(var(--base) * 0.4);
+  padding-bottom: 10px;
 
   &__title-and-actions {
     align-items: center;
+    gap: 10px;
   }
 
   &__title {
     font-size: 22px;
-    line-height: 1.3;
+    line-height: 1.28;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
 
   &__title-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     margin-bottom: 0;
+
+    // Secondary header pills (e.g. "Subida en lotes" in Media)
+    .btn.btn--style-pill {
+      height: 30px;
+      padding-inline: 11px;
+      border-radius: var(--adz-r-sm);
+      background: var(--adz-surface);
+      border: 1px solid var(--adz-field-line);
+      color: var(--theme-text);
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: var(--adz-shadow-xs);
+
+      &:hover {
+        background: var(--adz-surface-subtle);
+        border-color: var(--adz-field-line-hover);
+      }
+    }
   }
 }
 
-// "Create new": from a grey pill to a brand action button
+// Primary "Create new" action button
 .list-header .list-create-new-doc__create-new-button.btn.btn--style-pill {
+  height: 30px;
+  padding-inline: 12px;
+  border-radius: var(--adz-r-sm);
   --bg-color: var(--adz-btn-bg);
   --hover-bg: var(--adz-btn-hover);
   --color: #fff;
   --hover-color: #fff;
-  border-radius: 4px;
-  padding-inline: 12px;
+  background: var(--adz-btn-bg);
+  border: 1px solid var(--adz-btn-bg);
+  color: #fff;
+  font-size: 12.5px;
   font-weight: 600;
-  box-shadow: 0 2px 8px -3px var(--adz-accent-ring);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.16) inset,
+    0 1px 2px rgba(15, 23, 42, 0.12);
 
   &:hover {
-    transform: translateY(-1px);
+    background: var(--adz-btn-hover);
+    border-color: var(--adz-btn-hover);
+    color: #fff;
   }
 }
 
 .collection-list__sub-header {
+  font-size: 13px;
   color: var(--theme-elevation-500);
 }
 
-/* ------------------------------------------------------------- search and controls */
+/* ------------------------------------------------------------------ search & controls */
 
 .list-controls .search-bar {
   --search-bg: var(--adz-surface);
-  min-height: 36px;
-  border: 1px solid var(--theme-elevation-150);
-  border-radius: 4px;
-  box-shadow: var(--adz-shadow-sm);
+  min-height: 38px;
+  background: var(--adz-surface);
+  border: 1px solid var(--adz-border);
+  border-radius: var(--adz-r-md);
+  box-shadow: var(--adz-shadow-xs);
   transition:
     border-color 0.12s,
     box-shadow 0.12s;
@@ -70,6 +105,7 @@
     border: 0;
     box-shadow: none;
     background: transparent;
+    font-size: 13px;
 
     &:focus {
       border: 0;
@@ -78,18 +114,26 @@
   }
 
   .icon--search {
-    color: var(--theme-elevation-400);
+    color: var(--theme-elevation-450);
   }
 
   .search-bar__actions .btn--style-pill,
   .search-bar__actions .pill {
-    border-radius: 8px;
-    background: var(--theme-elevation-50);
-    border: 1px solid var(--theme-elevation-100);
+    border-radius: var(--adz-r-sm);
+    background: var(--adz-surface-subtle);
+    border: 1px solid var(--adz-border);
+    color: var(--theme-elevation-700);
+    font-size: 12.5px;
     font-weight: 500;
+    transition:
+      background 0.12s,
+      border-color 0.12s,
+      color 0.12s;
 
     &:hover {
       background: var(--theme-elevation-100);
+      border-color: var(--adz-field-line);
+      color: var(--theme-text);
     }
   }
 }
@@ -99,52 +143,75 @@
   .sort-complex,
   .group-by-builder,
   .pill-selector {
-    padding: calc(var(--base) * 0.6);
-    border-radius: 6px;
-    border: 1px solid var(--theme-elevation-100);
-    background: var(--theme-elevation-50);
+    padding: 12px 14px;
+    border-radius: var(--adz-r-md);
+    border: 1px solid var(--adz-border);
+    background: var(--adz-surface);
+    box-shadow: var(--adz-shadow-xs);
   }
 }
 
-/* ------------------------------------------------------------- bulk selection */
+/* ------------------------------------------------------------------ bulk selection */
+// Payload renders an empty wrapper on narrow viewports even when 0 rows are selected;
+// hide it until an actual selection bar or action button is mounted.
 
 .collection-list__list-selection {
+  display: none;
+}
+
+.collection-list__list-selection:has(.list-selection, button, a) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   position: sticky;
-  top: var(--app-header-height);
-  z-index: 3;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  border-radius: 6px;
-  background: var(--theme-elevation-900);
-  color: var(--theme-elevation-0);
-  box-shadow: var(--adz-shadow-md);
+  bottom: 12px;
+  top: auto;
+  z-index: 6;
+  padding: 9px 14px;
+  margin-top: 12px;
+  border-radius: var(--adz-r-md);
+  background: var(--adz-topbar);
+  border: 1px solid var(--adz-topbar-border);
+  color: #fff;
+  box-shadow: var(--adz-shadow-lg);
 
   .list-selection,
   .list-selection__button {
-    color: inherit;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 12.5px;
   }
 
-  .btn--style-pill {
-    --bg-color: color-mix(in srgb, var(--theme-elevation-0) 14%, transparent);
-    --hover-bg: color-mix(in srgb, var(--theme-elevation-0) 24%, transparent);
-    --color: var(--theme-elevation-0);
-    --hover-color: var(--theme-elevation-0);
+  .btn--style-pill,
+  .btn {
+    border-radius: var(--adz-r-sm);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 500;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
   }
 }
 
-/* ------------------------------------------------------------- table (card) */
+/* ------------------------------------------------------------------ table card */
 
 .collection-list .table,
 .collection-folder-list .table {
-  // Payload bleeds it to the edge with negative margins: wrap it in a card instead
+  // Replace Payload's full-bleed negative margins with a crisp elevated card
   width: 100%;
   left: 0;
   padding-left: 0;
-  margin-bottom: calc(var(--base) * 1.2);
-  border: 1px solid var(--theme-elevation-100);
-  border-radius: 6px;
+  margin-bottom: 14px;
+  border: 1px solid var(--adz-border);
+  border-radius: var(--adz-r-md);
   background: var(--adz-surface);
   box-shadow: var(--adz-shadow-sm);
+  overflow-x: auto;
 
   &::after {
     display: none;
@@ -158,7 +225,8 @@
 
   > h3,
   .group-by-header {
-    font-size: 15px;
+    font-size: 14px;
+    font-weight: 600;
   }
 }
 
@@ -166,37 +234,38 @@
   table {
     border-collapse: separate;
     border-spacing: 0;
+    width: 100%;
   }
 
   // ---- header
   thead {
-    color: var(--theme-elevation-500);
+    color: var(--theme-elevation-550);
 
     th {
       position: sticky;
       top: 0;
       z-index: 2;
-      padding-block: 8px;
-      background: var(--theme-elevation-50);
-      border-bottom: 1px solid var(--theme-elevation-150);
-      font-size: 12px;
+      padding-block: 9px;
+      background: var(--adz-surface-subtle);
+      border-bottom: 1px solid var(--adz-border);
+      font-size: 11.5px;
       font-weight: 600;
-      letter-spacing: 0;
+      letter-spacing: 0.02em;
       text-transform: none;
       white-space: nowrap;
     }
 
     th:first-child {
-      border-top-left-radius: 5px;
+      border-top-left-radius: calc(var(--adz-r-md) - 1px);
     }
 
     th:last-child {
-      border-top-right-radius: 5px;
+      border-top-right-radius: calc(var(--adz-r-md) - 1px);
     }
   }
 
   .sort-column {
-    gap: 6px;
+    gap: 5px;
 
     &__label {
       cursor: default;
@@ -205,7 +274,7 @@
     &__button {
       opacity: 0;
       padding: 2px;
-      border-radius: 4px;
+      border-radius: var(--adz-r-xs);
       transition:
         opacity 0.12s,
         background 0.12s;
@@ -227,7 +296,7 @@
   }
 
   th:hover .sort-column__button:not(.sort-column--active) {
-    opacity: 0.45;
+    opacity: 0.55;
   }
 
   // ---- rows
@@ -238,7 +307,7 @@
 
   tbody {
     tr {
-      height: var(--adz-row-h, 40px);
+      height: var(--adz-row-h, 42px);
       transition: background 0.1s;
 
       &:nth-child(odd) {
@@ -246,9 +315,11 @@
       }
 
       td {
-        padding-block: 10px;
-        border-bottom: 1px solid var(--theme-elevation-100);
+        padding-block: 9px;
+        border-bottom: 1px solid var(--adz-border-soft);
         color: var(--theme-elevation-700);
+        font-size: 13px;
+        line-height: 1.42;
       }
 
       &:last-child td {
@@ -256,38 +327,36 @@
       }
 
       &:last-child td:first-child {
-        border-bottom-left-radius: 13px;
+        border-bottom-left-radius: calc(var(--adz-r-md) - 1px);
       }
 
       &:last-child td:last-child {
-        border-bottom-right-radius: 13px;
+        border-bottom-right-radius: calc(var(--adz-r-md) - 1px);
       }
 
-      // accent bar on the left on hover
       td:first-child {
         box-shadow: inset 0 0 0 transparent;
         transition: box-shadow 0.12s;
       }
 
       &:hover {
-        background: color-mix(in srgb, var(--theme-elevation-50) 70%, var(--adz-accent-soft));
+        background: color-mix(in srgb, var(--adz-surface-subtle) 65%, var(--adz-accent-soft));
 
         td:first-child {
-          box-shadow: inset 3px 0 0 var(--adz-accent);
+          box-shadow: inset 2.5px 0 0 var(--adz-accent);
         }
       }
 
-      // selected row
       &:has(.checkbox-input--checked) {
         background: var(--adz-accent-soft);
 
         td:first-child {
-          box-shadow: inset 3px 0 0 var(--adz-accent);
+          box-shadow: inset 2.5px 0 0 var(--adz-accent);
         }
       }
     }
 
-    // The first data column (title) is the main link
+    // Main title column
     tr td:first-child:not(.cell-_select):not(.cell-_dragHandle),
     tr td.cell-_select + td,
     tr td.cell-_dragHandle + td:not(.cell-_select),
@@ -311,7 +380,20 @@
     }
   }
 
-  // selection checkboxes and drag handle
+  // Clamp long prose cells to 2 lines without turning chips or upload rows into block boxes
+  tbody td:not(.cell-_status):not(.cell-filename):not(:first-child) {
+    max-width: 320px;
+
+    > span:not([class*='selected--']):not(.bool-cell),
+    > a:not([class*='selected--']):not(:has(.file)),
+    > div:not([class*='checkbox']):not(.file):not([class*='selected--']) {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  }
+
   .cell-_select,
   #heading-_select {
     width: 44px;
@@ -327,86 +409,87 @@
   }
 }
 
-/* ------------------------------------------------------------- cell types */
+/* ------------------------------------------------------------------ cell types */
 
-// Publish status → dot badge
+// Publish status → semantic dot badge
 .table .cell-_status {
+  white-space: nowrap;
+
   [class*='selected--'] {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 10px 3px 8px;
-    border-radius: 4px;
-    font-size: 12px;
+    padding: 2px 9px 2px 7px;
+    border-radius: var(--adz-r-xs);
+    border: 1px solid var(--adz-border);
+    font-size: 11.5px;
     font-weight: 600;
+    line-height: 1.45;
     white-space: nowrap;
     background: var(--theme-elevation-100);
     color: var(--theme-elevation-700);
 
     &::before {
       content: '';
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
       background: currentColor;
-      opacity: 0.9;
     }
   }
 
   .selected--published {
-    background: rgba(124, 168, 79, 0.16);
-    color: rgb(72, 112, 36);
+    background: var(--adz-success-bg);
+    border-color: var(--adz-success-border);
+    color: var(--adz-success-ink);
   }
 
   .selected--draft {
-    background: rgba(243, 167, 18, 0.16);
-    color: rgb(150, 98, 6);
+    background: var(--adz-warn-bg);
+    border-color: var(--adz-warn-border);
+    color: var(--adz-warn-ink);
   }
 
   .selected--changed {
-    background: rgba(102, 155, 188, 0.18);
-    color: rgb(40, 96, 132);
+    background: var(--adz-info-bg);
+    border-color: var(--adz-info-border);
+    color: var(--adz-info-ink);
   }
 }
 
-html[data-theme='dark'] .table .cell-_status {
-  .selected--published {
-    color: #b9d79a;
-  }
-
-  .selected--draft {
-    color: #f7c45a;
-  }
-
-  .selected--changed {
-    color: #93bfdc;
-  }
-}
-
-// Other selects → neutral chip
+// Other select fields → compact inline chip (override Payload's -webkit-box line clamp)
 .table td:not(.cell-_status) > [class*='selected--'],
 .table td:not(.cell-_status) > a[class*='selected--'] {
-  display: inline-block;
-  padding: 2px 9px;
-  border-radius: 6px;
-  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: var(--adz-r-xs);
+  border: 1px solid var(--adz-border);
+  font-size: 12px;
   font-weight: 500;
-  background: var(--theme-elevation-100);
+  line-height: 1.4;
+  background: var(--adz-surface-subtle);
   color: var(--theme-elevation-750);
   white-space: nowrap;
 }
 
-// Booleans
+// Booleans → compact chip
 .table .bool-cell {
-  display: inline-block;
-  padding: 2px 9px;
-  border-radius: 6px;
-  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: var(--adz-r-xs);
+  border: 1px solid var(--adz-border);
+  font-size: 12px;
   font-weight: 500;
-  background: var(--theme-elevation-100);
+  background: var(--adz-surface-subtle);
+  color: var(--theme-elevation-700);
 }
 
-// Dates and metadata → secondary, tabular figures
+// Dates, numbers and code identifiers → muted, tabular figures
 .table {
   .cell-updatedAt,
   .cell-createdAt,
@@ -418,38 +501,38 @@ html[data-theme='dark'] .table .cell-_status {
     color: var(--theme-elevation-500);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    font-size: 13px;
+    font-size: 12.5px;
   }
 
   .cell-slug,
   .cell-id,
   .code-cell {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 11.5px;
     color: var(--theme-elevation-500);
+  }
+
+  .relationship-cell {
+    color: var(--theme-elevation-650);
+    font-size: 12.5px;
   }
 }
 
-// Relationships → secondary text
-.table .relationship-cell {
-  color: var(--theme-elevation-600);
-  font-size: 13.5px;
-}
-
-// Uploads (Media, Documentos…) → square thumbnail
+// Uploads (Media, Documentos…) → crisp rounded thumbnail
 .table .file {
+  display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
 
   &__thumbnail {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     max-width: none;
     flex-shrink: 0;
-    border-radius: 8px;
+    border-radius: var(--adz-r-sm);
     overflow: hidden;
-    background: var(--theme-elevation-100);
-    border: 1px solid var(--theme-elevation-100);
+    background: var(--adz-surface-subtle);
+    border: 1px solid var(--adz-border);
 
     img {
       width: 100%;
@@ -461,36 +544,40 @@ html[data-theme='dark'] .table .cell-_status {
   &__filename {
     margin: 0 !important;
     font-weight: 600;
+    font-size: 13px;
     color: var(--theme-text);
   }
 }
 
-/* ------------------------------------------------------------- condensed table (drawers, relationships) */
+/* ------------------------------------------------------------------ condensed table (drawers) */
 
 .table--appearance-condensed {
-  border-radius: 6px;
+  border-radius: var(--adz-r-md);
+  border: 1px solid var(--adz-border);
+  background: var(--adz-surface);
   overflow: hidden;
 
   tr td,
   th {
-    border-color: var(--theme-elevation-100);
+    border-color: var(--adz-border-soft);
   }
 
   thead th {
-    font-size: 11.5px;
+    background: var(--adz-surface-subtle);
+    font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--theme-elevation-500);
   }
 }
 
-/* ------------------------------------------------------------- pagination */
+/* ------------------------------------------------------------------ pagination */
 
 .page-controls {
-  padding: 4px 2px;
+  padding: 2px 0;
   color: var(--theme-elevation-500);
-  font-size: 13px;
+  font-size: 12.5px;
 
   &__page-info {
     font-variant-numeric: tabular-nums;
@@ -502,63 +589,80 @@ html[data-theme='dark'] .table .cell-_status {
 
   &__page,
   .clickable-arrow {
-    min-width: 32px;
+    min-width: 30px;
     width: auto;
-    height: 32px;
+    height: 30px;
     margin: 0;
-    padding: 0 10px;
+    padding: 0 9px;
     align-items: center;
-    border-radius: 4px;
+    border-radius: var(--adz-r-sm);
+    border: 1px solid transparent;
+    font-size: 12.5px;
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
     color: var(--theme-elevation-700);
-    transition: background 0.1s;
+    transition:
+      background 0.1s,
+      border-color 0.1s,
+      color 0.1s;
 
     &:hover {
-      background: var(--theme-elevation-100);
+      background: var(--adz-surface);
+      border-color: var(--adz-border);
+      color: var(--theme-text);
     }
   }
 
   &__page--is-current {
     background: var(--adz-btn-bg);
+    border-color: var(--adz-btn-bg);
     color: #fff;
 
     &:hover {
-      background: var(--adz-btn-bg);
+      background: var(--adz-btn-hover);
+      border-color: var(--adz-btn-hover);
+      color: #fff;
     }
   }
 
   &__separator {
-    margin: 0;
+    margin: 0 2px;
+    color: var(--theme-elevation-400);
   }
 }
 
 .per-page {
   .popup-button {
-    border-radius: 8px;
+    border-radius: var(--adz-r-sm);
   }
 
   &__base-button {
     font-weight: 600;
-    color: var(--theme-elevation-700);
+    color: var(--theme-elevation-750);
   }
 }
 
-/* ------------------------------------------------------------- no results */
+/* ------------------------------------------------------------------ empty state */
 
 .no-results {
   align-items: center;
   text-align: center;
-  padding: calc(var(--base) * 2.5) var(--base);
-  border: 1.5px dashed var(--theme-elevation-200);
-  border-radius: 8px;
-  background: var(--theme-elevation-50);
+  padding: 44px 24px;
+  border: 1.5px dashed var(--adz-field-line);
+  border-radius: var(--adz-r-md);
+  background: var(--adz-surface);
 
   h3 {
-    font-family: var(--font-display);
+    font-family: var(--font-ui);
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 4px;
   }
 
   p {
+    font-size: 13px;
     color: var(--theme-elevation-500);
+    max-width: 420px;
   }
 
   &__actions {

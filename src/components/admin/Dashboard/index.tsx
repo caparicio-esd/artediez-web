@@ -1,6 +1,8 @@
 import type { CollectionSlug, ServerProps } from 'payload'
 import Link from 'next/link'
 import type { User } from '@/payload-types'
+import { formatRole } from '../labels'
+import { EditorialCharts, type BlogSlice, type EditorialChartData } from './Charts'
 import './index.scss'
 
 /* ------------------------------------------------------------------ helpers */
@@ -21,6 +23,7 @@ type CatalogItem = {
   createHref?: string
   count?: number
   updatedAt?: string
+  isGlobal?: boolean
 }
 
 const TZ = 'Europe/Madrid'
@@ -48,6 +51,18 @@ const fmtDate = (iso: string) =>
     new Date(iso),
   )
 
+const fmtFullDate = (iso: string) =>
+  new Intl.DateTimeFormat('es-ES', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: TZ,
+  }).format(new Date(iso))
+
+const fmtNumber = (n: number) => new Intl.NumberFormat('es-ES').format(n)
+
 const LABELS: Partial<Record<CollectionSlug, string>> = {
   posts: 'Noticia',
   pages: 'Página',
@@ -55,6 +70,37 @@ const LABELS: Partial<Record<CollectionSlug, string>> = {
   proyectos: 'Proyecto',
   tramites: 'Trámite',
   documentos: 'Documento',
+}
+
+/** Curated light/dark swatch pairs for blogs without an area colour and dark-mode lifts. */
+const BLOG_PALETTE: Record<string, [light: string, dark: string]> = {
+  general: ['#1d6fb8', '#56aaf0'],
+  internacional: ['#29335c', '#6b84cf'],
+  alumnos: ['#7c63a8', '#a88ee0'],
+}
+
+const DARK_COLOR_LIFT: Record<string, string> = {
+  '#29335c': '#6b84cf',
+  '#e4572e': '#f06e48',
+  '#f3a712': '#f7b838',
+  '#669bbc': '#7eb4d4',
+  '#a8c686': '#b6d494',
+}
+
+const FALLBACK_SWATCHES: [string, string][] = [
+  ['#2a9d8f', '#4ec4b5'],
+  ['#64748b', '#94a3b8'],
+  ['#c05621', '#ed8936'],
+  ['#4f46e5', '#818cf8'],
+]
+
+const blogColors = (slug: string, areaColor: string | null | undefined, idx: number) => {
+  if (areaColor) {
+    const clean = areaColor.trim()
+    return { color: clean, darkColor: DARK_COLOR_LIFT[clean.toLowerCase()] ?? clean }
+  }
+  const preset = BLOG_PALETTE[slug] ?? FALLBACK_SWATCHES[idx % FALLBACK_SWATCHES.length]
+  return { color: preset[0], darkColor: preset[1] }
 }
 
 type Plazo = {
@@ -140,10 +186,12 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
           label: text(g.label, g.slug),
           href: `${admin}/globals/${g.slug}`,
           updatedAt: doc.updatedAt,
+          isGlobal: true,
         })
       }),
   ])
-  // keep the sidebar's order: groups and items as they appear in the config
+
+  // Preserve the sidebar's order: groups and items as declared in payload.config.ts
   const order = [
     ...payload.config.collections.map((c) => c.slug),
     ...payload.config.globals.map((g) => `global-${g.slug}`),
@@ -158,6 +206,7 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
       name,
       items: items.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)),
     }))
+  const totalSections = catalog.reduce((sum, g) => sum + g.items.length, 0)
 
   /* ---- procedure deadlines (open now or opening within 30 days) ---- */
   let plazos: Plazo[] = []
@@ -246,6 +295,107 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, 8)
 
+  /* ---- editorial analytics (published posts by year, month and blog) ---- */
+  let chartData: EditorialChartData | null = null
+  if (canRead('posts')) {
+    const [postsRes, blogsRes] = await Promise.all([
+      payload.find({
+        collection: 'posts',
+        where: { _status: { equals: 'published' } },
+        limit: 5000,
+        pagination: false,
+        depth: 0,
+        select: { publishedAt: true, createdAt: true, blog: true },
+        ...q,
+      }),
+      canRead('blogs')
+        ? payload.find({
+            collection: 'blogs',
+            limit: 50,
+            depth: 1,
+            select: { nombre: true, slug: true, area: true },
+            ...q,
+          })
+        : Promise.resolve({ docs: [] }),
+    ])
+
+    const blogMeta = new Map<
+      string,
+      { id: number | string; slug: string; label: string; color: string; darkColor: string }
+    >()
+    blogsRes.docs.forEach((b, i) => {
+      const areaColor = typeof b.area === 'object' && b.area ? b.area.color : null
+      const { color, darkColor } = blogColors(b.slug, areaColor, i)
+      blogMeta.set(String(b.id), {
+        id: b.id,
+        slug: b.slug,
+        label: b.nombre,
+        color,
+        darkColor,
+      })
+    })
+
+    const parsed: { year: number; month: number; blogKey: string }[] = []
+    let minYear = Infinity
+    let maxYear = -Infinity
+
+    for (const p of postsRes.docs) {
+      const iso = p.publishedAt ?? p.createdAt
+      if (!iso) continue
+      const dt = new Date(iso)
+      if (Number.isNaN(dt.getTime())) continue
+      const year = dt.getUTCFullYear()
+      const month = dt.getUTCMonth()
+      if (year < minYear) minYear = year
+      if (year > maxYear) maxYear = year
+      const rawBlog = p.blog
+      const blogKey =
+        rawBlog && typeof rawBlog === 'object' ? String(rawBlog.id) : String(rawBlog ?? 'otros')
+      parsed.push({ year, month, blogKey })
+    }
+
+    if (parsed.length > 0 && Number.isFinite(minYear) && Number.isFinite(maxYear)) {
+      const years: number[] = []
+      for (let y = minYear; y <= maxYear; y++) years.push(y)
+      const byYear = new Array<number>(years.length).fill(0)
+      const byMonth = new Array<number>(12).fill(0)
+      const sliceMap = new Map<string, BlogSlice>()
+
+      for (const item of parsed) {
+        const yi = item.year - minYear
+        byYear[yi] += 1
+        byMonth[item.month] += 1
+
+        let slice = sliceMap.get(item.blogKey)
+        if (!slice) {
+          const meta = blogMeta.get(item.blogKey)
+          slice = {
+            id: meta?.id ?? item.blogKey,
+            slug: meta?.slug ?? item.blogKey,
+            label: meta?.label ?? 'Otros',
+            color: meta?.color ?? '#64748b',
+            darkColor: meta?.darkColor ?? '#94a3b8',
+            count: 0,
+            byYear: new Array<number>(years.length).fill(0),
+            byMonth: new Array<number>(12).fill(0),
+          }
+          sliceMap.set(item.blogKey, slice)
+        }
+        slice.count += 1
+        slice.byYear[yi] += 1
+        slice.byMonth[item.month] += 1
+      }
+
+      chartData = {
+        total: parsed.length,
+        years,
+        byYear,
+        byMonth,
+        blogs: [...sliceMap.values()].sort((a, b) => b.count - a.count),
+      }
+    }
+  }
+
   /* ---- courses per area ---- */
   const areas = canRead('areas')
     ? (
@@ -262,6 +412,9 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
   const ciclosPorArea = canRead('ciclos')
     ? await Promise.all(areas.map((a) => count('ciclos', { area: { equals: a.id } })))
     : []
+  const areaCounts = ciclosPorArea.map((c) => c ?? 0)
+  const totalAreaCiclos = areaCounts.reduce((a, b) => a + b, 0)
+  const maxAreaCiclos = Math.max(1, ...areaCounts)
 
   const ajustes = await payload.findGlobal({ slug: 'ajustes', depth: 1 })
   const curso = typeof ajustes.cursoVigente === 'object' ? ajustes.cursoVigente?.nombre : null
@@ -281,39 +434,46 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
       label: 'Noticias publicadas',
       value: publicadas,
       href: `${admin}/collections/posts?where[_status][equals]=published`,
+      tone: 'default' as const,
     },
     {
       icon: 'draft',
       label: 'Borradores',
       value: borradores,
       href: `${admin}/collections/posts?where[_status][equals]=draft`,
-      warn: (borradores ?? 0) > 0,
+      tone: (borradores ?? 0) > 0 ? ('warn' as const) : ('default' as const),
     },
     {
       icon: 'ciclos',
       label: 'Ciclos publicados',
       value: ciclos,
       href: `${admin}/collections/ciclos`,
+      tone: 'default' as const,
     },
     {
       icon: 'documentos',
       label: 'Documentos',
       value: documentos,
       href: `${admin}/collections/documentos`,
+      tone: 'default' as const,
     },
     {
       icon: 'form-submissions',
-      label: 'Envíos · 7 días',
+      label: 'Envíos · 7 d',
+      title: 'Envíos de formularios en los últimos 7 días',
       value: envios,
       href: `${admin}/collections/form-submissions`,
+      tone: (envios ?? 0) > 0 ? ('info' as const) : ('default' as const),
     },
     {
       icon: 'candidaturas',
-      label: 'Candidaturas · 7 días',
+      label: 'Candidaturas · 7 d',
+      title: 'Candidaturas recibidas en los últimos 7 días',
       value: candidaturas,
       href: `${admin}/collections/candidaturas`,
+      tone: (candidaturas ?? 0) > 0 ? ('info' as const) : ('default' as const),
     },
-  ].filter((s) => s.value !== null)
+  ].filter((s): s is typeof s & { value: number } => s.value !== null)
 
   const actions = [
     canRead('posts') &&
@@ -346,7 +506,7 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
     <div className="adz-dash">
       {/* ---------------- HEADER ---------------- */}
       <header className="adz-head">
-        <div>
+        <div className="adz-head__intro">
           <h1 className="adz-head__title">Panel de control</h1>
           <p className="adz-head__meta">
             <span>{fecha}</span>
@@ -356,7 +516,7 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
             {curso && <span className="adz-chip">Curso {curso}</span>}
             {user.roles?.map((r) => (
               <span key={r} className="adz-chip adz-chip--muted">
-                {r}
+                {formatRole(r)}
               </span>
             ))}
           </p>
@@ -380,23 +540,40 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
       </header>
 
       {/* ---------------- STATS ---------------- */}
-      <section className="adz-stats">
-        {stats.map((s) => (
-          <Link
-            key={s.label}
-            href={s.href}
-            className={`adz-stat${s.warn ? ' adz-stat--warn' : ''}`}
-          >
-            <span className="adz-stat__value">{s.value}</span>
-            <span className="adz-stat__label">
-              <span className={`adz-ico adz-ico--${s.icon}`} aria-hidden />
-              {s.label}
-            </span>
-          </Link>
-        ))}
-      </section>
+      {stats.length > 0 && (
+        <section
+          className="adz-stats"
+          aria-label="Resumen de contenidos"
+          style={{ ['--adz-stat-count' as string]: Math.min(stats.length, 6) }}
+        >
+          {stats.map((s) => (
+            <Link
+              key={s.label}
+              href={s.href}
+              title={s.title ?? s.label}
+              className={`adz-stat${s.tone !== 'default' ? ` adz-stat--${s.tone}` : ''}`}
+            >
+              <div className="adz-stat__top">
+                <span className="adz-stat__label">{s.label}</span>
+                <span className="adz-stat__icon" aria-hidden>
+                  <span className={`adz-ico adz-ico--${s.icon}`} />
+                </span>
+              </div>
+              <div className="adz-stat__bottom">
+                <span className="adz-stat__value">{fmtNumber(s.value)}</span>
+                <span className="adz-stat__arrow" aria-hidden>
+                  →
+                </span>
+              </div>
+            </Link>
+          ))}
+        </section>
+      )}
 
-      {/* ---------------- PANELS ---------------- */}
+      {/* ---------------- EDITORIAL ANALYTICS ---------------- */}
+      {chartData && <EditorialCharts data={chartData} adminRoute={admin} />}
+
+      {/* ---------------- OPERATIONAL PANELS ---------------- */}
       <section className="adz-grid">
         {canRead('tramites') && (
           <article className="adz-panel">
@@ -404,11 +581,17 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
               <h2>
                 <span className="adz-ico adz-ico--clock" aria-hidden />
                 Plazos de Secretaría
+                {plazos.length > 0 && <span className="adz-count-pill">{plazos.length}</span>}
               </h2>
               <Link href={`${admin}/collections/tramites`}>Ver trámites →</Link>
             </header>
             {plazos.length === 0 ? (
-              <p className="adz-empty">No hay plazos abiertos ni próximos (30 días).</p>
+              <div className="adz-empty">
+                <span className="adz-empty__icon" aria-hidden>
+                  <span className="adz-ico adz-ico--clock" />
+                </span>
+                <span>Sin plazos abiertos ni previstos en los próximos 30 días.</span>
+              </div>
             ) : (
               <ul className="adz-plazos">
                 {plazos.map((p, i) => (
@@ -444,24 +627,36 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
               <h2>
                 <span className="adz-ico adz-ico--draft" aria-hidden />
                 Borradores pendientes
+                {drafts.length > 0 && (
+                  <span className="adz-count-pill adz-count-pill--warn">{drafts.length}</span>
+                )}
               </h2>
               <Link href={`${admin}/collections/posts?where[_status][equals]=draft`}>
                 Ver todos →
               </Link>
             </header>
             {drafts.length === 0 ? (
-              <p className="adz-empty">No hay borradores pendientes.</p>
+              <div className="adz-empty">
+                <span className="adz-empty__icon adz-empty__icon--ok" aria-hidden>
+                  <span className="adz-ico adz-ico--check" />
+                </span>
+                <span>Todo al día: no hay borradores pendientes de publicación.</span>
+              </div>
             ) : (
               <ul className="adz-list">
                 {drafts.map((d) => (
                   <li key={d.id}>
                     <Link href={`${admin}/collections/posts/${d.id}`}>
-                      <span className="adz-list__title">{d.titulo}</span>
-                      <span className="adz-list__meta">
-                        {typeof d.autor === 'object' && d.autor
-                          ? (d.autor.nombre ?? d.autor.email)
-                          : '—'}
-                        {typeof d.blog === 'object' && d.blog ? ` · ${d.blog.nombre}` : ''} ·{' '}
+                      <div className="adz-list__main">
+                        <span className="adz-list__title">{d.titulo}</span>
+                        <span className="adz-list__meta">
+                          {typeof d.autor === 'object' && d.autor
+                            ? (d.autor.nombre ?? d.autor.email)
+                            : 'Sin autor'}
+                          {typeof d.blog === 'object' && d.blog ? ` · ${d.blog.nombre}` : ''}
+                        </span>
+                      </div>
+                      <span className="adz-list__time" title={fmtFullDate(d.updatedAt)}>
                         {relative(d.updatedAt, nowMs)}
                       </span>
                     </Link>
@@ -478,21 +673,33 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
               <span className="adz-ico adz-ico--activity" aria-hidden />
               Actividad reciente
             </h2>
+            {feed.length > 0 && (
+              <span className="adz-panel__hint">Últimos {feed.length} cambios</span>
+            )}
           </header>
           {feed.length === 0 ? (
-            <p className="adz-empty">Sin actividad todavía.</p>
+            <div className="adz-empty">
+              <span className="adz-empty__icon" aria-hidden>
+                <span className="adz-ico adz-ico--activity" />
+              </span>
+              <span>Todavía no se ha registrado actividad en el panel.</span>
+            </div>
           ) : (
             <ul className="adz-feed">
               {feed.map((f) => (
                 <li key={`${f.slug}-${f.id}`}>
                   <Link href={`${admin}/collections/${f.slug}/${f.id}`}>
-                    <span className={`adz-dot adz-dot--${f.slug}`} />
-                    <span className="adz-feed__type">{LABELS[f.slug]}</span>
+                    <span className="adz-feed__kind">
+                      <span className={`adz-dot adz-dot--${f.slug}`} aria-hidden />
+                      {LABELS[f.slug]}
+                    </span>
                     <span className="adz-feed__title">{f.title}</span>
                     {f.status === 'draft' && (
-                      <span className="adz-badge adz-badge--draft">borrador</span>
+                      <span className="adz-badge adz-badge--draft">Borrador</span>
                     )}
-                    <span className="adz-feed__time">{relative(f.updatedAt, nowMs)}</span>
+                    <span className="adz-feed__time" title={fmtFullDate(f.updatedAt)}>
+                      {relative(f.updatedAt, nowMs)}
+                    </span>
                   </Link>
                 </li>
               ))}
@@ -506,59 +713,95 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
               <h2>
                 <span className="adz-ico adz-ico--areas" aria-hidden />
                 Oferta por áreas
+                <span className="adz-count-pill">{totalAreaCiclos}</span>
               </h2>
               <Link href={`${admin}/collections/ciclos`}>Ver ciclos →</Link>
             </header>
             <div className="adz-areas">
-              {areas.map((a, i) => (
-                <Link
-                  key={a.id}
-                  href={`${admin}/collections/ciclos?where[area][equals]=${a.id}`}
-                  className="adz-area"
-                  style={{ ['--area' as string]: a.color ?? 'var(--theme-elevation-400)' }}
-                >
-                  <span className="adz-area__count">{ciclosPorArea[i] ?? 0}</span>
-                  <span className="adz-area__name">{a.nombre}</span>
-                </Link>
-              ))}
+              {areas.map((a, i) => {
+                const n = areaCounts[i] ?? 0
+                const pct = n > 0 ? Math.max(8, Math.round((n / maxAreaCiclos) * 100)) : 0
+                return (
+                  <Link
+                    key={a.id}
+                    href={`${admin}/collections/ciclos?where[area][equals]=${a.id}`}
+                    className="adz-area"
+                    style={{ ['--area' as string]: a.color ?? 'var(--theme-elevation-400)' }}
+                  >
+                    <div className="adz-area__top">
+                      <span className="adz-area__swatch" aria-hidden />
+                      <span className="adz-area__name">{a.nombre}</span>
+                      <span className="adz-area__count">{n}</span>
+                    </div>
+                    <div className="adz-area__meter" aria-hidden>
+                      <span style={{ width: `${pct}%` }} />
+                    </div>
+                  </Link>
+                )
+              })}
             </div>
           </article>
         )}
       </section>
 
       {/* ---------------- CATALOGUE ---------------- */}
-      <section className="adz-catalog" aria-label="Colecciones">
-        {catalog.map((g) => (
-          <article key={g.name} className="adz-panel adz-catalog__group">
-            <header className="adz-panel__head">
-              <h2>{g.name}</h2>
-            </header>
-            <ul className="adz-catalog__list">
-              {g.items.map((it) => (
-                <li key={it.key}>
-                  <Link href={it.href} className="adz-catalog__item">
-                    <span className={`adz-catalog__icon adz-ico adz-ico--${it.icon}`} aria-hidden />
-                    <span className="adz-catalog__label">{it.label}</span>
-                    <span className="adz-catalog__meta">
-                      {it.updatedAt ? relative(it.updatedAt, nowMs) : '—'}
-                    </span>
-                    <span className="adz-catalog__count">{it.count ?? ''}</span>
-                  </Link>
-                  {it.createHref && (
-                    <Link
-                      href={it.createHref}
-                      className="adz-catalog__add"
-                      title={`Crear en ${it.label}`}
-                      aria-label={`Crear en ${it.label}`}
-                    >
-                      <span className="adz-ico adz-ico--plus" aria-hidden />
+      <section className="adz-catalog-wrap" aria-label="Catálogo de contenidos">
+        <div className="adz-section-head">
+          <h2>
+            <span className="adz-ico adz-ico--grid" aria-hidden />
+            Catálogo de contenidos
+          </h2>
+          <span>
+            {catalog.length} grupos · {totalSections} secciones
+          </span>
+        </div>
+
+        <div className="adz-catalog">
+          {catalog.map((g) => (
+            <article key={g.name} className="adz-panel adz-catalog__group">
+              <header className="adz-panel__head">
+                <h3>{g.name}</h3>
+                <span className="adz-count-pill">{g.items.length}</span>
+              </header>
+              <ul className="adz-catalog__list">
+                {g.items.map((it) => (
+                  <li key={it.key}>
+                    <Link href={it.href} className="adz-catalog__item" title={it.label}>
+                      <span
+                        className={`adz-catalog__icon adz-ico adz-ico--${it.icon}`}
+                        aria-hidden
+                      />
+                      <span className="adz-catalog__label">{it.label}</span>
+                      <span
+                        className="adz-catalog__meta"
+                        title={it.updatedAt ? fmtFullDate(it.updatedAt) : undefined}
+                      >
+                        {it.updatedAt ? relative(it.updatedAt, nowMs) : '—'}
+                      </span>
+                      {it.isGlobal ? (
+                        <span className="adz-catalog__global">Global</span>
+                      ) : (
+                        <span className="adz-catalog__count">
+                          {it.count !== undefined ? fmtNumber(it.count) : ''}
+                        </span>
+                      )}
                     </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </article>
-        ))}
+                    {it.createHref && (
+                      <Link
+                        href={it.createHref}
+                        className="adz-catalog__add"
+                        title={`Crear en ${it.label}`}
+                        aria-label={`Crear en ${it.label}`}
+                      >
+                        <span className="adz-ico adz-ico--plus" aria-hidden />
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
       </section>
     </div>
   )

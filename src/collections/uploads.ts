@@ -16,7 +16,7 @@ const TIPOS_DOCUMENTO = [
 export const Media: CollectionConfig = {
   slug: 'media',
   labels: { singular: 'Imagen', plural: 'Imágenes' },
-  admin: { group: 'Medios' },
+  admin: { group: 'Medios', defaultColumns: ['filename', 'alt', 'updatedAt'] },
   access: {
     read: anyone, // public files (served by the site)
     create: roles('editor', 'secretaria', 'area', 'alumno'),
@@ -102,7 +102,7 @@ export const Candidaturas: CollectionConfig = {
 export const Suscriptores: CollectionConfig = {
   slug: 'suscriptores',
   labels: { singular: 'Suscriptor', plural: 'Suscriptores' },
-  admin: { group: 'Formularios', useAsTitle: 'email' },
+  admin: { group: 'Formularios', useAsTitle: 'email', defaultColumns: ['email', 'nombre', 'estado', 'createdAt'] },
   access: { create: anyone, read: isAdmin, update: isAdmin, delete: isAdmin },
   hooks: { beforeChange: [verifyTurnstile] },
   fields: [

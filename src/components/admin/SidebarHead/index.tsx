@@ -1,21 +1,23 @@
 'use client'
 
-import { usePreferences } from '@payloadcms/ui'
+import { useConfig, usePreferences } from '@payloadcms/ui'
+import Link from 'next/link'
 import { useEffect } from 'react'
 import './index.scss'
 
 type NavPrefs = { groups?: Record<string, { open?: boolean }> }
 
 /**
- * Top of the admin sidebar: the ARTEDIEZ name and a link to the public site.
+ * Top of the admin sidebar: the ARTEDIEZ brand label and a link to the public site.
  *
- * It also starts the sidebar's groups closed. Payload opens every group unless the user's
- * preferences say otherwise, so on load any group with no saved state is closed (except the one
- * holding the current page). Closing goes through Payload's own toggle, which saves the
- * preference: from then on each group stays as the user leaves it.
+ * Also starts navigation groups collapsed when the user has no saved preference yet,
+ * keeping only the group holding the current page open. Toggling goes through Payload's
+ * native control so every subsequent user choice is persisted automatically.
  */
 export function SidebarHead() {
+  const { config } = useConfig()
   const { getPreference } = usePreferences()
+  const adminRoute = config.routes.admin
 
   useEffect(() => {
     let cancelled = false
@@ -37,9 +39,12 @@ export function SidebarHead() {
 
   return (
     <div className="adz-sidehead">
-      <span className="adz-sidehead__name">ARTEDIEZ</span>
+      <Link className="adz-sidehead__brand" href={adminRoute} title="Ir al panel de control">
+        <span className="adz-sidehead__dot" aria-hidden />
+        <span className="adz-sidehead__name">ARTEDIEZ</span>
+      </Link>
       <a className="adz-sidehead__web" href="/" target="_blank" rel="noreferrer">
-        Ver la web
+        Ver web
         <span className="adz-ico adz-ico--external" aria-hidden />
       </a>
     </div>

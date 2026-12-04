@@ -13,7 +13,7 @@ const taxonomyAccess = {
 export const Areas: CollectionConfig = {
   slug: 'areas',
   labels: { singular: 'Área', plural: 'Áreas' },
-  admin: { group: 'Taxonomías', useAsTitle: 'nombre' },
+  admin: { group: 'Taxonomías', useAsTitle: 'nombre', defaultColumns: ['nombre', 'slug', 'color'] },
   access: { ...taxonomyAccess, create: roles(), delete: roles() }, // only admins create/delete areas
   hooks: revalidateCollection('areas'),
   fields: [
@@ -28,7 +28,7 @@ export const Areas: CollectionConfig = {
 export const Categorias: CollectionConfig = {
   slug: 'categorias',
   labels: { singular: 'Categoría', plural: 'Categorías' },
-  admin: { group: 'Taxonomías', useAsTitle: 'nombre' },
+  admin: { group: 'Taxonomías', useAsTitle: 'nombre', defaultColumns: ['nombre', 'slug', 'updatedAt'] },
   access: taxonomyAccess,
   fields: [{ name: 'nombre', type: 'text', required: true, localized: true }, slugField('nombre')],
 }
@@ -36,7 +36,7 @@ export const Categorias: CollectionConfig = {
 export const Blogs: CollectionConfig = {
   slug: 'blogs',
   labels: { singular: 'Blog', plural: 'Blogs' },
-  admin: { group: 'Taxonomías', useAsTitle: 'nombre' },
+  admin: { group: 'Taxonomías', useAsTitle: 'nombre', defaultColumns: ['nombre', 'slug', 'ruta', 'area'] },
   access: taxonomyAccess,
   fields: [
     { name: 'nombre', type: 'text', required: true, localized: true },
