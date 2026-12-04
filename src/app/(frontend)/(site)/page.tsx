@@ -1,59 +1,48 @@
-import { headers as getHeaders } from 'next/headers.js'
-import Image from 'next/image'
-import { getPayload } from 'payload'
-import React from 'react'
-import { fileURLToPath } from 'url'
+import { BlogCard, PostTile, RichText } from '@/components/site/parts'
+import { Slider } from '@/components/site/Slider'
+import { getGlobal, getHomeTiles, getLatestPerBlog } from '@/lib/queries'
+import { imgSrc } from '@/lib/urls'
+import type { Media } from '@/payload-types'
 
-import config from '@/payload.config'
-import './styles.css'
+export default async function Home() {
+  const [portada, tiles, blogs] = await Promise.all([getGlobal('portada', 1), getHomeTiles(6), getLatestPerBlog()])
 
-export default async function HomePage() {
-  const headers = await getHeaders()
-  const payloadConfig = await config
-  const payload = await getPayload({ config: payloadConfig })
-  const { user } = await payload.auth({ headers })
-
-  const fileURL = `vscode://file/${fileURLToPath(import.meta.url)}`
+  const slides = (portada.slides ?? [])
+    .filter((m): m is Media => typeof m === 'object')
+    .map((m) => ({ src: imgSrc(m, 'hero') ?? '', alt: m.alt }))
+    .filter((s) => s.src)
 
   return (
-    <div className="home">
-      <div className="content">
-        <picture>
-          <source srcSet="https://raw.githubusercontent.com/payloadcms/payload/3.x/packages/ui/src/assets/payload-favicon.svg" />
-          <Image
-            alt="Payload Logo"
-            height={65}
-            src="https://raw.githubusercontent.com/payloadcms/payload/3.x/packages/ui/src/assets/payload-favicon.svg"
-            width={65}
-          />
-        </picture>
-        {!user && <h1>Welcome to your new project.</h1>}
-        {user && <h1>Welcome back, {user.email}</h1>}
-        <div className="links">
-          <a
-            className="admin"
-            href={payloadConfig.routes.admin}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            Go to admin panel
-          </a>
-          <a
-            className="docs"
-            href="https://payloadcms.com/docs"
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            Documentation
-          </a>
-        </div>
-      </div>
-      <div className="footer">
-        <p>Update this page by editing</p>
-        <a className="codeLink" href={fileURL}>
-          <code>app/(frontend)/page.tsx</code>
-        </a>
-      </div>
-    </div>
+    <>
+      <Slider slides={slides} />
+
+      {!!portada.intro?.length && (
+        <section className="row intro">
+          {portada.intro.map((col) => (
+            <div key={col.id} className="intro__col">
+              <RichText data={col.contenido} />
+            </div>
+          ))}
+        </section>
+      )}
+
+      {tiles.length > 0 && (
+        <section className="band">
+          <div className="row grid-3">
+            {tiles.map((p) => (
+              <PostTile key={p.id} post={p} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {blogs.length > 0 && (
+        <section className="row masonry blogs">
+          {blogs.map((p) => (
+            <BlogCard key={p.id} post={p} />
+          ))}
+        </section>
+      )}
+    </>
   )
 }
