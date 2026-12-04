@@ -17,6 +17,10 @@ stamp="$(date +%Y%m%d-%H%M%S)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
+docker compose -f "$ROOT_DIR/docker-compose.yml" ps --status running --services 2>/dev/null | grep -qx postgres ||
+  die "The development database is not running here. Run this script on your development machine
+   (where \`pnpm db:up\` runs the local Postgres), not on the VM: it sends that machine's data to the VM."
+
 log "Dumping the local database"
 docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T postgres pg_dump -U artediez -d artediez -Fc >"$tmp/db-$stamp.dump"
 
