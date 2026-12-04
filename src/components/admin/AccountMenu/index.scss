@@ -1,0 +1,181 @@
+/* Account menu in the admin header. */
+
+// Payload's bare avatar links to /account; this menu now covers that.
+.app-header__account {
+  display: none;
+}
+
+// The sidebar foot is left empty (the gear only appears when settingsMenu is set).
+.nav__controls:not(:has(*)) {
+  display: none;
+}
+
+.adz-account {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.adz-account__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 999px;
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    border-color: var(--theme-elevation-300);
+    background: var(--theme-elevation-50);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--adz-accent, #e4572e);
+    outline-offset: 2px;
+  }
+}
+
+.adz-account__avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--adz-accent, #e4572e);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.adz-account__name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.adz-account__chevron {
+  color: var(--theme-elevation-500);
+  transition: transform 0.15s;
+
+  [aria-expanded='true'] > & {
+    transform: rotate(180deg);
+  }
+}
+
+.adz-account__menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  min-width: 240px;
+  padding: 6px;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 12px;
+  background: var(--theme-elevation-0);
+  box-shadow:
+    0 12px 32px rgb(0 0 0 / 0.14),
+    0 2px 6px rgb(0 0 0 / 0.06);
+  animation: adz-account-in 0.12s ease-out;
+}
+
+@keyframes adz-account-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.adz-account__who {
+  display: grid;
+  gap: 2px;
+  padding: 10px 10px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--theme-elevation-100);
+  font-size: 13px;
+
+  span {
+    color: var(--theme-elevation-500);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.adz-account__role {
+  justify-self: start;
+  margin-top: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--theme-elevation-100);
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+.adz-account__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--theme-text);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+
+  svg {
+    flex: none;
+    color: var(--theme-elevation-500);
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: var(--theme-elevation-50);
+    outline: none;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}
+
+.adz-account__item--logout {
+  color: var(--theme-error-500, #c0392b);
+
+  svg {
+    color: currentColor;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: var(--theme-error-50, rgb(192 57 43 / 0.08));
+  }
+}
+
+@media (max-width: 768px) {
+  .adz-account__name,
+  .adz-account__chevron {
+    display: none;
+  }
+
+  .adz-account__trigger {
+    padding: 0 4px;
+  }
+}
