@@ -10,7 +10,13 @@
 }
 
 .list-header {
+  // Payload's spacing assumed its taller header; with the 48px app bar the title sat flush under it
+  padding-top: 24px;
   padding-bottom: calc(var(--base) * 0.4);
+
+  &__title-and-actions {
+    align-items: center;
+  }
 
   &__title {
     font-size: 22px;
@@ -18,14 +24,14 @@
   }
 
   &__title-actions {
-    margin-bottom: 6px;
+    margin-bottom: 0;
   }
 }
 
 // "Create new": from a grey pill to a brand action button
 .list-header .list-create-new-doc__create-new-button.btn.btn--style-pill {
-  --bg-color: var(--adz-accent);
-  --hover-bg: var(--adz-accent-hover);
+  --bg-color: var(--adz-btn-bg);
+  --hover-bg: var(--adz-btn-hover);
   --color: #fff;
   --hover-color: #fff;
   border-radius: 4px;
@@ -502,7 +508,7 @@ html[data-theme='dark'] .table .cell-_status {
     margin: 0;
     padding: 0 10px;
     align-items: center;
-    border-radius: 8px;
+    border-radius: 4px;
     font-weight: 500;
     color: var(--theme-elevation-700);
     transition: background 0.1s;
@@ -513,11 +519,11 @@ html[data-theme='dark'] .table .cell-_status {
   }
 
   &__page--is-current {
-    background: var(--adz-accent);
+    background: var(--adz-btn-bg);
     color: #fff;
 
     &:hover {
-      background: var(--adz-accent);
+      background: var(--adz-btn-bg);
     }
   }
 

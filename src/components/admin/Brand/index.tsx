@@ -1,14 +1,14 @@
 import './index.scss'
 
 /** The "10" mark with the area colour stripe. Uses currentColor so it works in light and dark themes. */
-const Mark = ({ size = 32 }: { size?: number }) => (
+const Mark = ({ size = 32, stripe = true }: { size?: number; stripe?: boolean }) => (
   <svg className="adz-mark" width={size} height={size} viewBox="0 0 40 40" aria-hidden>
     <rect width="40" height="40" rx="10" fill="#e4572e" />
     <text
       x="20"
-      y="26.5"
+      y={stripe ? 26.5 : 27.5}
       textAnchor="middle"
-      fontSize="19"
+      fontSize={stripe ? 19 : 21}
       fontWeight="800"
       letterSpacing="-1"
       fill="#fff"
@@ -16,18 +16,28 @@ const Mark = ({ size = 32 }: { size?: number }) => (
     >
       10
     </text>
-    <g>
-      <rect x="0" y="35" width="10" height="5" fill="#f3a712" />
-      <rect x="10" y="35" width="10" height="5" fill="#a8c686" />
-      <rect x="20" y="35" width="10" height="5" fill="#669bbc" />
-      <rect x="30" y="35" width="10" height="5" fill="#29335c" />
-    </g>
+    {stripe && (
+      <g>
+        <rect x="0" y="35" width="10" height="5" fill="#f3a712" />
+        <rect x="10" y="35" width="10" height="5" fill="#a8c686" />
+        <rect x="20" y="35" width="10" height="5" fill="#669bbc" />
+        <rect x="30" y="35" width="10" height="5" fill="#29335c" />
+      </g>
+    )}
   </svg>
 )
 
-/** Nav icon / admin favicon. */
+/**
+ * Home link at the start of the breadcrumbs: the mark plus the app name, like an app switcher.
+ * Payload sizes this slot for an 18px icon, so the slot is resized in index.scss.
+ */
 export function Icon() {
-  return <Mark size={28} />
+  return (
+    <span className="adz-home">
+      <Mark size={22} stripe={false} />
+      <span className="adz-home__name">Arte Diez</span>
+    </span>
+  )
 }
 
 /** Large logo (login, create-first-user…). */

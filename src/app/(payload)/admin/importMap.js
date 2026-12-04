@@ -27,11 +27,14 @@ import { MetaTitleComponent as MetaTitleComponent_a8a977ebc872c5d5ea7ee689724c08
 import { MetaDescriptionComponent as MetaDescriptionComponent_a8a977ebc872c5d5ea7ee689724c0860 } from '@payloadcms/plugin-seo/client'
 import { MetaImageComponent as MetaImageComponent_a8a977ebc872c5d5ea7ee689724c0860 } from '@payloadcms/plugin-seo/client'
 import { PreviewComponent as PreviewComponent_a8a977ebc872c5d5ea7ee689724c0860 } from '@payloadcms/plugin-seo/client'
+import { ModuloLabel as ModuloLabel_a22f15833f5c099d83eec5874403c04c } from '../../../components/admin/RowLabel'
+import { TextoLabel as TextoLabel_a22f15833f5c099d83eec5874403c04c } from '../../../components/admin/RowLabel'
 import { NoNavLogout as NoNavLogout_b93c325b2a001186130a7950fae795ee } from '../../../components/admin/AccountMenu'
 import { Icon as Icon_81fda60f3e3709e861f40982a767707d } from '../../../components/admin/Brand'
 import { Logo as Logo_81fda60f3e3709e861f40982a767707d } from '../../../components/admin/Brand'
 import { AccountMenu as AccountMenu_b93c325b2a001186130a7950fae795ee } from '../../../components/admin/AccountMenu'
 import { Dashboard as Dashboard_16b88e9b8c48e393fa86591406efd08f } from '../../../components/admin/Dashboard'
+import { SidebarHead as SidebarHead_cd3df91405588b9dccfbe7962177a1f4 } from '../../../components/admin/SidebarHead'
 import { Fonts as Fonts_95a9374df274076d267f23f8512d7c1a } from '../../../components/admin/Fonts'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
@@ -66,11 +69,14 @@ export const importMap = {
   "@payloadcms/plugin-seo/client#MetaDescriptionComponent": MetaDescriptionComponent_a8a977ebc872c5d5ea7ee689724c0860,
   "@payloadcms/plugin-seo/client#MetaImageComponent": MetaImageComponent_a8a977ebc872c5d5ea7ee689724c0860,
   "@payloadcms/plugin-seo/client#PreviewComponent": PreviewComponent_a8a977ebc872c5d5ea7ee689724c0860,
+  "/components/admin/RowLabel#ModuloLabel": ModuloLabel_a22f15833f5c099d83eec5874403c04c,
+  "/components/admin/RowLabel#TextoLabel": TextoLabel_a22f15833f5c099d83eec5874403c04c,
   "/components/admin/AccountMenu#NoNavLogout": NoNavLogout_b93c325b2a001186130a7950fae795ee,
   "/components/admin/Brand#Icon": Icon_81fda60f3e3709e861f40982a767707d,
   "/components/admin/Brand#Logo": Logo_81fda60f3e3709e861f40982a767707d,
   "/components/admin/AccountMenu#AccountMenu": AccountMenu_b93c325b2a001186130a7950fae795ee,
   "/components/admin/Dashboard#Dashboard": Dashboard_16b88e9b8c48e393fa86591406efd08f,
+  "/components/admin/SidebarHead#SidebarHead": SidebarHead_cd3df91405588b9dccfbe7962177a1f4,
   "/components/admin/Fonts#Fonts": Fonts_95a9374df274076d267f23f8512d7c1a,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

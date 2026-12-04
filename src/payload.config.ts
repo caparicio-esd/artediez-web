@@ -17,6 +17,7 @@ import { Candidaturas, Documentos, Media, Suscriptores } from './collections/upl
 import { Areas, Blogs, Categorias, CursosAcademicos } from './collections/taxonomias'
 import { Ciclos, Pages, Partners, Posts, Proyectos, Tramites } from './collections/contenido'
 import { Ajustes, Footer, Header, Portada } from './globals'
+import { withLabels } from './fields/admin'
 import { verifyTurnstile } from './hooks/turnstile'
 import { PREVIEW_COLLECTIONS, PREVIEW_GLOBALS, previewUrl } from './lib/previewUrl'
 
@@ -32,10 +33,17 @@ const serverURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
  */
 const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(serverURL)
 const localOrigins = isLocal
-  ? Array.from({ length: 10 }, (_, i) => [`http://localhost:${3000 + i}`, `http://127.0.0.1:${3000 + i}`]).flat()
+  ? Array.from({ length: 10 }, (_, i) => [
+      `http://localhost:${3000 + i}`,
+      `http://127.0.0.1:${3000 + i}`,
+    ]).flat()
   : []
 const allowedOrigins = [
-  ...new Set([serverURL, ...localOrigins, ...(process.env.EXTRA_ORIGINS?.split(',').filter(Boolean) ?? [])]),
+  ...new Set([
+    serverURL,
+    ...localOrigins,
+    ...(process.env.EXTRA_ORIGINS?.split(',').filter(Boolean) ?? []),
+  ]),
 ]
 
 export default buildConfig({
@@ -44,6 +52,8 @@ export default buildConfig({
   admin: {
     user: Users.slug,
     meta: { titleSuffix: ' · Artediez CMS' },
+    // date-fns format for every date in the admin (lists, document header): "4 dic 2026, 11:06"
+    dateFormat: 'd MMM yyyy, HH:mm',
     components: {
       beforeDashboard: ['/components/admin/Dashboard#Dashboard'],
       providers: ['/components/admin/Fonts#Fonts'],
@@ -52,6 +62,7 @@ export default buildConfig({
         Icon: '/components/admin/Brand#Icon',
       },
       // Account menu and "log out" at the top right, where people look for them; drops the bare icon at the foot of the nav.
+      beforeNavLinks: ['/components/admin/SidebarHead#SidebarHead'],
       actions: ['/components/admin/AccountMenu#AccountMenu'],
       logout: { Button: '/components/admin/AccountMenu#NoNavLogout' },
     },
@@ -107,11 +118,14 @@ export default buildConfig({
     Suscriptores,
     // System
     Users,
-  ],
+  ].map(withLabels),
+  // Globals keep their own labels: copying their shared link fields changed how Payload localizes them.
   globals: [Portada, Header, Footer, Ajustes],
 
   // Tables: the imported content (calendars, hours, deadlines) relies on them.
-  editor: lexicalEditor({ features: ({ defaultFeatures }) => [...defaultFeatures, EXPERIMENTAL_TableFeature()] }),
+  editor: lexicalEditor({
+    features: ({ defaultFeatures }) => [...defaultFeatures, EXPERIMENTAL_TableFeature()],
+  }),
   db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL || '' } }),
   sharp,
   upload: { limits: { fileSize: 10_000_000 } }, // 10 MB
@@ -144,14 +158,20 @@ export default buildConfig({
       collections: ['pages', 'posts', 'ciclos', 'tramites'],
       uploadsCollection: 'media',
       tabbedUI: false,
-      generateTitle: ({ doc }) => `${doc?.titulo ?? doc?.nombre ?? ''} · Escuela de Arte Número Diez`,
+      generateTitle: ({ doc }) =>
+        `${doc?.titulo ?? doc?.nombre ?? ''} · Escuela de Arte Número Diez`,
     }),
     redirectsPlugin({
       collections: ['pages', 'posts', 'ciclos', 'tramites'],
       overrides: {
         labels: { singular: 'Redirección', plural: 'Redirecciones' },
         admin: { group: 'Sistema' },
-        access: { read: anyone, create: roles('editor'), update: roles('editor'), delete: roles('editor') },
+        access: {
+          read: anyone,
+          create: roles('editor'),
+          update: roles('editor'),
+          delete: roles('editor'),
+        },
       },
     }),
     formBuilderPlugin({
@@ -160,7 +180,12 @@ export default buildConfig({
       formOverrides: {
         labels: { singular: 'Formulario', plural: 'Formularios' },
         admin: { group: 'Formularios' },
-        access: { read: anyone, create: roles('editor'), update: roles('editor'), delete: roles('editor') },
+        access: {
+          read: anyone,
+          create: roles('editor'),
+          update: roles('editor'),
+          delete: roles('editor'),
+        },
       },
       formSubmissionOverrides: {
         labels: { singular: 'Envío', plural: 'Envíos de formularios' },

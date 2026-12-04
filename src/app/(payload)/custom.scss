@@ -55,6 +55,9 @@
   --accessibility-outline: 2px solid var(--adz-accent);
   --nav-width: 232px;
   --adz-topbar: #0b1f33; // dark app bar (MLflow-style)
+  // Filled buttons: one blue that keeps white text readable (≥ 4.5:1) in both themes
+  --adz-btn-bg: #2272b4;
+  --adz-btn-hover: #0e538b;
   --adz-topbar-ink: rgba(255, 255, 255, 0.86);
 }
 
@@ -65,6 +68,8 @@ html[data-theme='light'] {
 }
 
 html[data-theme='dark'] {
+  --adz-topbar: #0a0f16;
+  --adz-btn-hover: #1b62a0;
   --adz-accent: #4299e0;
   --adz-accent-hover: #8acaff;
   --adz-accent-soft: rgba(66, 153, 224, 0.16);
@@ -214,8 +219,8 @@ a {
 .btn--style-primary:not(.btn--disabled) {
   --color: #fff;
   --hover-color: #fff;
-  --bg-color: var(--adz-accent);
-  --hover-bg: var(--adz-accent-hover);
+  --bg-color: var(--adz-btn-bg);
+  --hover-bg: var(--adz-btn-hover);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.15) inset,
     0 2px 6px -2px var(--adz-accent-ring);
@@ -486,6 +491,8 @@ body {
   background: var(--adz-topbar);
   backdrop-filter: none;
   border-bottom: 0;
+  // Payload fades the bar in only after scrolling; an app bar is always there
+  opacity: 1 !important;
 }
 
 .app-header {
@@ -503,10 +510,46 @@ body {
     color: #fff;
   }
 
+  // Sidebar toggle: a quiet icon button on the dark bar
+  .nav-toggler,
+  .app-header__mobile-nav-toggler {
+    background: transparent;
+    color: #fff;
+    border-radius: 4px;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+  }
+
   .step-nav__home svg,
   .app-header__actions svg,
   .nav-toggler svg {
     color: #fff;
+  }
+
+  // Locale switcher: a quiet control on the dark bar
+  .localizer-button {
+    height: 28px;
+    padding-inline: 10px 6px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 4px;
+    color: #fff;
+    font-size: 12px;
+
+    button {
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+  }
+
+  .localizer-button__label {
+    color: rgba(255, 255, 255, 0.6);
   }
 
   .app-header__account .graphic-account,
@@ -670,4 +713,324 @@ h1,
   border-radius: 8px;
   backdrop-filter: none;
   background: var(--adz-surface);
+}
+
+/* long cells (rich text, excerpts, relationship lists): two lines at most, so rows stay dense */
+.collection-list .table tbody td:not(.cell-_status):not(:first-child) {
+  max-width: 360px;
+
+  > span,
+  > a,
+  > div:not([class*='checkbox']) {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* editor tabs: underlined, like a tool's sub-navigation */
+.tabs-field__tabs {
+  gap: 4px;
+  border-bottom: 1px solid var(--theme-elevation-150);
+}
+
+.tabs-field__tab-button {
+  padding: 8px 12px;
+  color: var(--theme-elevation-500);
+
+  &--active {
+    color: var(--theme-text);
+  }
+}
+
+.tabs-field__tab-button:not(.tabs-field__tab-button--active) {
+  color: var(--theme-elevation-600);
+}
+
+/* array rows: compact headers, less padding, so long lists (modules, deadlines) stay scannable */
+.array-field__row,
+.blocks-field__row {
+  .collapsible__toggle-wrap {
+    min-height: 36px;
+    padding-block: 4px;
+  }
+
+  .collapsible__content {
+    padding: 12px 14px 4px;
+  }
+
+  .row-label {
+    font-size: 13px;
+    font-weight: 500;
+  }
+}
+
+.array-field__draggable-rows,
+.blocks-field__rows {
+  gap: 6px;
+}
+
+/* sidebar toggle: sits on the dark app bar while the sidebar is closed */
+.template-default__nav-toggler:not(.nav-toggler--is-open) .hamburger {
+  background: transparent;
+  color: #fff;
+  box-shadow: none;
+  border-color: rgba(255, 255, 255, 0.14);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+
+/* dashboard view switcher in the breadcrumbs (a react-select) */
+.app-header .step-nav .react-select {
+  .rs__control {
+    min-height: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .rs__single-value,
+  .rs__indicator {
+    color: var(--adz-topbar-ink);
+  }
+}
+
+/* ------------------------------------------------------------- editable fields
+   Every editable surface (inputs, selects, rich text, also inside blocks) is one kind of box:
+   field background, a visible border, a darker border on hover and the accent ring on focus.
+   Read-only text stays flat, so "box = I can type here". */
+
+:root,
+html[data-theme='light'] {
+  --adz-field-bg: var(--color-base-0);
+  --adz-field-line: var(--theme-elevation-250);
+  --adz-field-line-hover: var(--theme-elevation-400);
+}
+
+html[data-theme='dark'] {
+  --adz-field-bg: var(--theme-elevation-50);
+  --adz-field-line: var(--theme-elevation-200);
+  --adz-field-line-hover: var(--theme-elevation-350);
+}
+
+.field-type input:not([type='checkbox']):not([type='radio']),
+.field-type textarea,
+.field-type .react-select .rs__control,
+.date-time-picker .react-datepicker__input-container input,
+.rich-text-lexical .editor-container {
+  background: var(--adz-field-bg);
+  border: 1px solid var(--adz-field-line);
+  border-radius: 4px;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+
+.field-type input:not([type='checkbox']):not([type='radio']):hover:not(:focus):not(:disabled),
+.field-type textarea:hover:not(:focus):not(:disabled),
+.field-type .react-select .rs__control:hover:not(.rs__control--is-focused),
+.rich-text-lexical .editor-container:hover:not(:focus-within) {
+  border-color: var(--adz-field-line-hover);
+}
+
+.rich-text-lexical .editor-container:focus-within {
+  border-color: var(--adz-accent);
+  box-shadow: 0 0 0 3px var(--adz-accent-ring);
+}
+
+// rich text: a text area, with room to breathe and a text cursor anywhere in the box
+.rich-text-lexical .editor-container {
+  cursor: text;
+
+  .editor {
+    min-height: 72px;
+  }
+
+  .ContentEditable__root {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-right: 12px;
+  }
+}
+
+.rich-text-lexical:not(.rich-text-lexical--show-gutter) .ContentEditable__root {
+  padding-left: 12px;
+}
+
+// read-only fields look flat (no box), so they don't invite typing
+.field-type.read-only input,
+.field-type input:disabled,
+.field-type textarea:disabled,
+.rich-text-lexical.read-only .editor-container {
+  background: var(--theme-elevation-50);
+  border-style: dashed;
+  cursor: default;
+}
+
+/* ------------------------------------------------------------- sidebar icons
+   One line icon per collection/global (Lucide-style strokes), drawn with a CSS mask in the
+   link's text colour so it follows hover, active and dark mode. Ids come from Payload (#nav-<slug>). */
+
+.nav__link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  &::before {
+    content: '';
+    flex: none;
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    opacity: 0.75;
+    mask: var(--adz-icon) center / contain no-repeat;
+  }
+
+  &.active::before,
+  &:has(.nav__link-indicator)::before {
+    opacity: 1;
+  }
+}
+
+#nav-pages,
+.adz-ico--pages {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z%22/%3E%3Cpath d=%22M14 2v6h6M16 13H8M16 17H8M10 9H8%22/%3E%3C/svg%3E');
+}
+#nav-posts,
+.adz-ico--posts {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2%22/%3E%3Cpath d=%22M18 14h-8M15 18h-5M10 6h8v4h-8z%22/%3E%3C/svg%3E');
+}
+#nav-partners,
+.adz-ico--partners {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2210%22/%3E%3Cpath d=%22M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z%22/%3E%3C/svg%3E');
+}
+#nav-global-portada,
+.adz-ico--portada {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z%22/%3E%3Cpath d=%22M9 22V12h6v10%22/%3E%3C/svg%3E');
+}
+#nav-ciclos,
+.adz-ico--ciclos {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M22 10 12 5 2 10l10 5 10-5z%22/%3E%3Cpath d=%22M6 12v5c3 3 9 3 12 0v-5%22/%3E%3C/svg%3E');
+}
+#nav-proyectos,
+.adz-ico--proyectos {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%228%22 r=%226%22/%3E%3Cpath d=%22M15.5 12.9 17 22l-5-3-5 3 1.5-9.1%22/%3E%3C/svg%3E');
+}
+#nav-tramites,
+.adz-ico--tramites {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%228%22 y=%222%22 width=%228%22 height=%224%22 rx=%221%22/%3E%3Cpath d=%22M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01%22/%3E%3C/svg%3E');
+}
+#nav-areas,
+.adz-ico--areas {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m12 2 10 5-10 5L2 7z%22/%3E%3Cpath d=%22m2 17 10 5 10-5M2 12l10 5 10-5%22/%3E%3C/svg%3E');
+}
+#nav-categorias,
+.adz-ico--categorias {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 2H2v10l9.3 9.3a1 1 0 0 0 1.4 0l8.6-8.6a1 1 0 0 0 0-1.4z%22/%3E%3Cpath d=%22M7 7h.01%22/%3E%3C/svg%3E');
+}
+#nav-blogs,
+.adz-ico--blogs {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16%22/%3E%3Ccircle cx=%225%22 cy=%2219%22 r=%221%22/%3E%3C/svg%3E');
+}
+#nav-cursos-academicos,
+.adz-ico--cursos-academicos {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%224%22 width=%2218%22 height=%2218%22 rx=%222%22/%3E%3Cpath d=%22M16 2v4M8 2v4M3 10h18%22/%3E%3C/svg%3E');
+}
+#nav-media,
+.adz-ico--media {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%223%22 width=%2218%22 height=%2218%22 rx=%222%22/%3E%3Ccircle cx=%229%22 cy=%229%22 r=%222%22/%3E%3Cpath d=%22m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21%22/%3E%3C/svg%3E');
+}
+#nav-documentos,
+.adz-ico--documentos {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2z%22/%3E%3C/svg%3E');
+}
+#nav-candidaturas,
+.adz-ico--candidaturas {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2%22/%3E%3Ccircle cx=%229%22 cy=%227%22 r=%224%22/%3E%3Cpath d=%22m16 11 2 2 4-4%22/%3E%3C/svg%3E');
+}
+#nav-suscriptores,
+.adz-ico--suscriptores {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%222%22 y=%224%22 width=%2220%22 height=%2216%22 rx=%222%22/%3E%3Cpath d=%22m22 7-10 6L2 7%22/%3E%3C/svg%3E');
+}
+#nav-forms,
+.adz-ico--forms {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%224%22 width=%2218%22 height=%226%22 rx=%221%22/%3E%3Crect x=%223%22 y=%2214%22 width=%2218%22 height=%226%22 rx=%221%22/%3E%3C/svg%3E');
+}
+#nav-form-submissions,
+.adz-ico--form-submissions {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M22 12h-6l-2 3h-4l-2-3H2%22/%3E%3Cpath d=%22M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z%22/%3E%3C/svg%3E');
+}
+#nav-users,
+.adz-ico--users {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2%22/%3E%3Ccircle cx=%229%22 cy=%227%22 r=%224%22/%3E%3Cpath d=%22M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8%22/%3E%3C/svg%3E');
+}
+#nav-redirects,
+.adz-ico--redirects {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m15 10 5 5-5 5%22/%3E%3Cpath d=%22M4 4v7a4 4 0 0 0 4 4h12%22/%3E%3C/svg%3E');
+}
+#nav-global-header,
+.adz-ico--header {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%223%22 width=%2218%22 height=%2218%22 rx=%222%22/%3E%3Cpath d=%22M3 9h18%22/%3E%3C/svg%3E');
+}
+#nav-global-footer,
+.adz-ico--footer {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%223%22 width=%2218%22 height=%2218%22 rx=%222%22/%3E%3Cpath d=%22M3 15h18%22/%3E%3C/svg%3E');
+}
+#nav-global-ajustes,
+.adz-ico--ajustes {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6%22/%3E%3C/svg%3E');
+}
+
+/* ------------------------------------------------------------- sticky app bar
+   The dark bar stays on top while scrolling; the document's save bar sticks right under it. */
+
+.app-header {
+  position: sticky;
+  top: 0;
+}
+
+.doc-controls {
+  top: var(--adz-bar-h, 48px);
+}
+
+// Alignment on the 48px bar: the sidebar toggle's box was sized for Payload's 56px header, and the
+// actions kept a 20px gap for the locale popup that now lives in the account menu.
+.template-default__nav-toggler-container {
+  height: 48px;
+}
+
+.app-header__actions-wrapper {
+  margin-right: 0;
+}
+
+/* extra icons for the dashboard (same mask technique; use <span class="adz-ico adz-ico--name">) */
+.adz-ico {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: var(--adz-icon) center / contain no-repeat;
+}
+
+.adz-ico--plus {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 5v14M5 12h14%22/%3E%3C/svg%3E');
+}
+.adz-ico--upload {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4%22/%3E%3Cpath d=%22m17 8-5-5-5 5M12 3v12%22/%3E%3C/svg%3E');
+}
+.adz-ico--external {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6%22/%3E%3C/svg%3E');
+}
+.adz-ico--clock {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2210%22/%3E%3Cpath d=%22M12 6v6l4 2%22/%3E%3C/svg%3E');
+}
+.adz-ico--draft {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 20h9%22/%3E%3Cpath d=%22M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z%22/%3E%3C/svg%3E');
+}
+.adz-ico--activity {
+  --adz-icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M22 12h-4l-3 9L9 3l-3 9H2%22/%3E%3C/svg%3E');
 }

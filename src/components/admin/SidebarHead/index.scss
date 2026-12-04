@@ -1,0 +1,38 @@
+/* Top of the admin sidebar: app name + link to the public site. */
+
+.adz-sidehead {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 10px 12px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--theme-elevation-100);
+
+  &__name {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--theme-text);
+  }
+
+  &__web {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--adz-accent);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    .adz-ico {
+      width: 12px;
+      height: 12px;
+    }
+  }
+}

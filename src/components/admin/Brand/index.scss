@@ -30,3 +30,29 @@
     color: var(--theme-elevation-500);
   }
 }
+
+/* breadcrumb home: mark + name, on the dark app bar */
+.step-nav__home,
+.step-nav__home > span {
+  width: auto !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+
+.adz-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  .adz-mark {
+    border-radius: 5px;
+  }
+
+  &__name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    letter-spacing: -0.005em;
+    white-space: nowrap;
+  }
+}
