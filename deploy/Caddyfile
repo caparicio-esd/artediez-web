@@ -1,6 +1,28 @@
-# SITE_ADDRESS (deploy/.env): a domain (e.g. www.artediez.es) gets an automatic Let's Encrypt
-# certificate; ":80" serves plain HTTP on the VM's IP until there is a domain.
+# What Caddy serves, from deploy/.env:
+#   SITE_ADDRESS=www.artediez.es   TLS_MODE=auto  → Let's Encrypt certificate for the domain
+#   SITE_ADDRESS=203.0.113.10      TLS_MODE=ip    → Let's Encrypt certificate for the IP (staging)
+#   SITE_ADDRESS=:80               TLS_MODE=auto  → plain HTTP, no certificate
+# Both certificate modes need ports 80 and 443 open to the internet.
+
+# Domain: Caddy's automatic HTTPS, nothing to add.
+(tls-auto) {
+}
+
+# IP address: Let's Encrypt only issues IP certificates with the 6-day "shortlived" profile
+# (Caddy renews them by itself). If that fails, Caddy's own CA signs one: HTTPS still works,
+# but browsers show a warning until the exception is accepted.
+(tls-ip) {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+		issuer internal
+	}
+}
+
 {$SITE_ADDRESS} {
+	import tls-{$TLS_MODE:auto}
+
 	encode zstd gzip
 
 	# Uploads go up to 10 MB in the app; leave some margin.

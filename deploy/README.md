@@ -75,8 +75,11 @@ Backups stay on the VM: copy them elsewhere too (`scp`, `rclone` to a bucket…)
 
 `SITE_ADDRESS` is what Caddy serves:
 
-- a domain (`www.artediez.es`): Caddy gets and renews the certificate by itself. DNS must point at the VM and ports 80 and 443 be open before starting.
-- `:80`: plain HTTP on the IP, for testing. Set `PUBLIC_URL=http://<ip>`.
+- a domain (`www.artediez.es`, `TLS_MODE=auto`): Caddy gets and renews the certificate by itself. DNS must point at the VM and ports 80 and 443 be open before starting.
+- the VM's IP (`31.70.100.47`, `TLS_MODE=ip`, `PUBLIC_URL=https://31.70.100.47`): HTTPS on the IP, for a staging server with no domain. Let's Encrypt issues IP certificates only with its 6-day *shortlived* profile, which Caddy renews by itself; ports 80 and 443 must be open. If Let's Encrypt fails, Caddy signs the certificate with its own CA: it still works, with a browser warning.
+- `:80` (`TLS_MODE=auto`): plain HTTP on the IP. Set `PUBLIC_URL=http://<ip>`.
+
+`init-env.sh` picks the mode from its argument (domain or IP). `PUBLIC_URL` is baked into the image: after changing it, run `deploy.sh` again.
 
 To add the bare domain as well, use `SITE_ADDRESS=www.artediez.es, artediez.es` and add the other one to `EXTRA_ORIGINS`.
 
