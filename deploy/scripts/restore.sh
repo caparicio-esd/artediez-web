@@ -59,6 +59,9 @@ if [[ -n "$uploads" ]]; then
     'find /app/uploads -mindepth 1 -delete && tar xzf - -C /app/uploads && chown -R 1001:1001 /app/uploads' <"$uploads"
 fi
 
-log "Starting the app (its page cache starts empty)"
-compose up -d app
+# The front caches its queries inside the container (.next/cache) until something is published,
+# and the healthcheck renders /es while the database is still empty: recreate the container so the
+# restored content is not hidden behind that cache.
+log "Starting the app with an empty page cache"
+compose up -d --force-recreate app
 log "Restore done"

@@ -100,6 +100,7 @@ docker compose --env-file .env exec db psql -U artediez artediez
 Troubleshooting:
 
 - **Build killed / out of memory**: the build needs ~4 GB. Check the swap (`swapon --show`); `setup-vm.sh` creates 4 GB.
+- **The site shows old or empty pages while the admin has the data**: the front caches its queries inside the app container and only invalidates them when something is published from the admin. After changing the database any other way (a restore, a script, SQL), recreate the container: `docker compose --env-file .env up -d --force-recreate app` (`restore.sh` does it).
 - **Certificate errors**: `docker compose --env-file .env logs caddy`. Usually DNS not pointing at the VM yet or port 80 closed.
 - **Admin logs out or saving fails**: `PUBLIC_URL` must be the exact address in the browser (scheme and host); other addresses go in `EXTRA_ORIGINS`.
 - **The app does not start after a deploy**: `logs app`. A failed migration stops it; restore the backup `deploy.sh` took and fix the migration.
