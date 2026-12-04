@@ -1,67 +1,162 @@
-# Payload Blank Template
+# artediez-web
 
-This template comes configured with the bare minimum to get started on anything you need.
+New website for the Escuela de Arte Número Diez: **Payload CMS 3 + Next.js 16 + PostgreSQL** in a single app.
+The public site reproduces the look of the current site (artediez.es), with all content managed from the CMS.
 
-## Quick start
+> The site and the admin UI are in Spanish; code, comments and docs are in English.
 
-This template can be deployed directly from our Cloud hosting and it will setup MongoDB and cloud S3 object storage for media.
+## Getting started
 
-## Quick Start - local setup
+Requirements: Node 22+ (or 24), pnpm 10, and Docker (or a local Postgres).
 
-To spin up this template locally, follow these steps:
+```bash
+cp .env.example .env               # then set PAYLOAD_SECRET: openssl rand -hex 32
+pnpm install
+pnpm db:up                         # Postgres 17 in Docker (localhost:5432)
+pnpm seed                          # base data + admin user
+pnpm dev                           # http://localhost:3000
+```
 
-### Clone
+- Site: http://localhost:3000
+- Admin: http://localhost:3000/admin, with the credentials from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` in `.env`
+- GraphQL: `POST /api/graphql` (requires a JWT or an API key)
 
-After you click the `Deploy` button above, you'll want to have standalone copy of this repo on your machine. If you've already cloned this repo, skip to [Development](#development).
+Without Docker: use Postgres.app or `brew install postgresql@17`, create the `artediez` user and database, and adjust `DATABASE_URL`.
 
-### Development
+Reseed from scratch: `SEED_FORCE=1 pnpm seed`.
 
-1. First [clone the repo](#clone) if you have not done so already
-2. `cd my-project && cp .env.example .env` to copy the example environment variables. You'll need to add the `MONGODB_URL` from your Cloud project to your `.env` if you want to use S3 storage and the MongoDB database that was created for you.
+### Server URL and ports
 
-3. `pnpm install && pnpm dev` to install dependencies and start the dev server
-4. open `http://localhost:3000` to open the app in your browser
+`NEXT_PUBLIC_SERVER_URL` should match the URL you actually serve on. Payload uses it for CORS and CSRF: a cookie-authenticated request (saving a document, logging out…) coming from an origin it does not trust is treated as anonymous, so logout silently fails and the session stays alive.
 
-That's it! Changes made in `./src` will be reflected in your app. Follow the on-screen instructions to login and create your first admin user. Then check out [Production](#production) once you're ready to build and serve your app, and [Deployment](#deployment) when you're ready to go live.
+To make local work less fragile, when the server URL is `localhost` the origins `localhost:3000`–`3009` (and `127.0.0.1`) are trusted too (`src/payload.config.ts`). In any other environment only `NEXT_PUBLIC_SERVER_URL` and `EXTRA_ORIGINS` are trusted.
 
-#### Docker (Optional)
+## Demo content (replica of artediez.es)
 
-If you prefer to use Docker for local development instead of a local MongoDB instance, the provided docker-compose.yml file can be used.
+After `pnpm seed`, load the demo content:
 
-To do so, follow these steps:
+```bash
+pnpm seed:demo
+```
 
-- Modify the `MONGODB_URL` in your `.env` file to `mongodb://127.0.0.1/<dbname>`
-- Modify the `docker-compose.yml` file's `MONGODB_URL` to match the above `<dbname>`
-- Run `docker-compose up` to start the database, optionally pass `-d` to run in the background.
+It is **additive and idempotent**: it creates or updates by slug and deletes nothing, so it can be rerun. It loads:
 
-## How it works
+- **Home page** (global): slider, the three intro columns, featured news and header images.
+- **News** for the main blog (with card colour) and one post per area blog.
+- **Photography cycle** in full, including the hours-per-subject table.
+- **Area blogs** with their route (`international`, `industrial`, `moda`, `interiores`, `grafico`, `blog-alumnos`), menu and sidebar text.
+- **Everything linked from the menu and footer** (`seed/demo-secciones.ts`): nested pages (School, Registry office, Admissions and requirements, Students, International and its subpages, Contact, legal pages, `/en`), five procedures, each area's cycles (without hours tables), six final projects, four partners and the news linked from the menu.
+- **Menu and footer** (only when empty; `SEED_FORCE=1 pnpm seed:demo` overwrites them).
+- Aligns area slugs with the current site's URLs (`diseno-grafico`, `area-de-diseno-industrial`, `diseno-de-interiores`, `diseno-de-moda`).
 
-The Payload config is tailored specifically to the needs of most websites. It is pre-configured in the following ways:
+Images are abstract placeholders generated with `sharp` and texts are samples: nothing is downloaded from the current site.
 
-### Collections
+Demo pages (same URLs as the current site):
 
-See the [Collections](https://payloadcms.com/docs/configuration/collections) docs for details on how to extend this functionality.
+| Page | URL |
+|---|---|
+| Home | `/` |
+| News post | `/blog/admitidos-pfc-26-27-definitivos-e-instrucciones-de-matriculacion` |
+| Cycle page | `/oferta-educativa/diseno-grafico/fotografia-artistica` |
+| International blog post | `/international/2026/11/25/artediez-participa-en-las-jornadas-internacionales-de-mcast-en-malta` |
+| Area blog index | `/international` |
+| Courses · Area | `/oferta-educativa` · `/oferta-educativa/diseno-grafico` |
+| News · Category | `/blog` · `/blog/category/actividades` |
+| Final projects | `/proyectos` · `/proyectos?ciclo=mobiliario` · `/proyectos/tipos-de-barrio` |
+| Nested page · Procedure | `/home/acceso/1-requisitos-de-acceso` · `/la-escuela-de-arte-numero-diez/secretaria/convalidar` |
+| Search | `/buscar?s=horarios` |
 
-- #### Users (Authentication)
+Every internal link (menu, footer, sidebars and content) returns 200: 133 URLs checked by crawling the build from the home page.
 
-  Users are auth-enabled collections that have access to the admin panel.
+Old prototype URLs (`/ciclos/<slug>`) and URLs with a wrong area or date redirect (308) to the canonical one.
 
-  For additional help, see the official [Auth Example](https://github.com/payloadcms/payload/tree/3.x/examples/auth) or the [Authentication](https://payloadcms.com/docs/authentication/overview#authentication-overview) docs.
+### Caching
 
-- #### Media
+In production, front-end reads are cached with `unstable_cache` and invalidated by tag on publish (`hooks/revalidate.ts`). **There is no cache in development**, so changes made in the admin or by the seeds show up on reload.
 
-  This is the uploads enabled collection. It features pre-configured sizes, focal point and manual resizing to help you manage your pictures.
+Seeds run outside the server and cannot invalidate its cache. If a production build is already serving when you run a seed, the data cache (`.next/cache/fetch-cache`) keeps the old data, including 404s for pages that did not exist yet, **and it survives `pnpm build`**. Clear it after seeding:
 
-### Docker
+```bash
+rm -rf .next/cache/fetch-cache && pnpm build
+```
 
-Alternatively, you can use [Docker](https://www.docker.com) to spin up this template locally. To do so, follow these steps:
+## Production build
 
-1. Follow [steps 1 and 2 from above](#development), the docker-compose file will automatically use the `.env` file in your project root
-1. Next run `docker-compose up`
-1. Follow [steps 4 and 5 from above](#development) to login and create your first admin user
+```bash
+pnpm build        # needs the database running and internet access (Google Fonts download)
+pnpm start        # serves the build on port 3000 (or: pnpm start -p 3001)
+```
 
-That's it! The Docker instance will help you get up and running quickly while also standardizing the development environment across your teams.
+Image and PDF URLs are served relative (`/api/media/file/…`), so they work even if `NEXT_PUBLIC_SERVER_URL` points to another port.
 
-## Questions
+`next.config.ts` uses `output: 'standalone'`: the self-contained output lands in `.next/standalone` (`node .next/standalone/server.js`, after copying `public/` and `.next/static/`). Uploads live in `uploads/`, outside the build.
 
-If you have any issues or questions, reach out to us on [Discord](https://discord.com/invite/payload) or start a [GitHub discussion](https://github.com/payloadcms/payload/discussions).
+In development Payload syncs the schema to the database automatically (*push*). Before staging/production, switch to migrations: `pnpm payload migrate:create` and `pnpm payload migrate`.
+
+## Scripts
+
+| Script | What it does |
+|---|---|
+| `pnpm dev` / `pnpm devsafe` | Dev server (`devsafe` clears `.next` first) |
+| `pnpm build` / `pnpm start` | Production build / serve it |
+| `pnpm lint` | ESLint |
+| `pnpm test` | Integration (Vitest) + end-to-end (Playwright) tests |
+| `pnpm seed` / `pnpm seed:demo` | Base data / demo content |
+| `pnpm generate:types` / `pnpm generate:importmap` | Regenerate `payload-types.ts` / the admin import map |
+| `pnpm db:up` / `pnpm db:down` | Start / stop Postgres in Docker |
+
+## Project structure
+
+```
+src/
+  access/index.ts          roles and access helpers (hasRole, roles(), scoped(), adminOrSelf…)
+  blocks/index.ts          page blocks (hero, text, lists, gallery, accordion, links)
+  collections/
+    contenido.ts           posts, pages, ciclos, proyectos, tramites, partners
+    taxonomias.ts          areas, categorias, blogs, cursos-academicos
+    uploads.ts             media, documentos (PDF), candidaturas (PDF), suscriptores
+    Users.ts               native auth, roles and areas, API keys, login lockout
+  fields/                  slug (auto-generated) and internal/external links
+  globals/index.ts         home page, header, footer, settings (current year, emails, notice)
+  hooks/
+    revalidate.ts          Next revalidateTag on publish/edit/delete
+    turnstile.ts           anti-bot check on public submissions (x-turnstile-token header)
+  lib/queries.ts           front-end reads (Local API + tag cache; no cache in dev)
+  lib/urls.ts              canonical URLs (posts, cycles), dates and images
+  seed/index.ts            base data
+  seed/demo.ts             demo content (pnpm seed:demo)
+  seed/demo-secciones.ts   pages, procedures, cycles, projects and partners linked from the menu
+  components/admin/        admin UI: dashboard, branding, fonts and account menu
+  components/site/         site: header, footer, slider, cards, blocks, views
+  app/(frontend)/
+    (site)/                home, /blog (index, categories, post), /oferta-educativa
+                           (areas and cycle pages), /proyectos, /buscar
+    [...slug]/             catch-all: nested CMS pages, registry office procedures
+                           and area blogs (/<route>, /<route>/yyyy/mm/dd/<slug>)
+  app/(payload)/           admin and API (generated by Payload; theme in custom.scss and _list.scss)
+```
+
+### Admin UI
+
+The admin has a custom theme (`custom.scss`, `_list.scss`), dashboard and branding. The stock logout icon at the bottom of the sidebar is replaced by an **account menu** in the top-right corner (`components/admin/AccountMenu`): avatar with initials, name, email and role, "Mi cuenta" and "Cerrar sesión". It closes on Esc or outside click, and only reports a successful logout after checking the session is really gone.
+
+## Security (summary)
+
+- **Closed by default**: without a session, the API returns 403 on every collection except `media` and `documentos` (public files).
+- **Public submissions** only on `form-submissions`, `candidaturas` and `suscriptores`: `create` only, behind Turnstile, with internal fields protected.
+- **Roles** (`admin`, `secretaria`, `editor`, `area`, `alumno`, `integracion`): only an admin creates users and assigns roles and areas. Users cannot change their own role.
+- **`area` role**: edits only posts, cycles and projects from their own areas.
+- **`alumno` role**: creates and edits only their own posts, always as drafts.
+- **Integrations**: one API key per technical user → `Authorization: users API-Key <key>`.
+- **The front end** reads through the Local API, which bypasses access control: `lib/queries.ts` always filters by `_status = published`.
+
+## Next steps
+
+- [ ] Live Preview + `draftMode` for drafts
+- [ ] Host split (`artediez.es` / `cms.artediez.es`) with middleware
+- [ ] SMTP email (`@payloadcms/email-nodemailer`) and account verification
+- [ ] Listmonk hook (subscribers and campaign draft)
+- [ ] GDPR retention jobs (submissions and applications)
+- [ ] Real content: texts, images, hours tables for every cycle and PDFs (the demo uses placeholders)
+- [ ] English version (`/en`) with Payload localization
+- [ ] Migrations and a production Dockerfile (`output: 'standalone'` is already enabled)
