@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Implementación artediez.es · v5 (IA v1.5 en código)</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500&family=Space+Mono&display=swap">
+<style>
+/* Layout: the site's own 12-column grid; index in the first module, the report in the other three */
+:root {
+  --bg: #fafafa; --fg: #0a0a0a; --muted: #5f5f5f; --line: rgba(10,10,10,.16); --tint: #efefec;
+  --accent: #ff9f8a; --sky: #a9c9ff; --garnet: #d9929f; --sand: #f3d6bd; --mauve: #c7b2e6;
+  --on-accent: #0a0a0a;
+  --font: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Space Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --gutter: 18px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0a0a0a; --fg: #fafafa; --muted: #a3a3a3; --line: rgba(250,250,250,.18); --tint: #161616; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #0a0a0a; --fg: #fafafa; --muted: #a3a3a3; --line: rgba(250,250,250,.18); --tint: #161616; color-scheme: dark }
+
+* { box-sizing: border-box; border-radius: 0 }
+body { background: var(--bg); color: var(--fg); font: 400 16px/24px var(--font); -webkit-font-smoothing: antialiased; margin: 0; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px }
+a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+@media (min-width: 810px) { .wrap { padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); } }
+
+.label { font: 500 12px/16px var(--font); letter-spacing: .06em; text-transform: uppercase; }
+.mono { font-family: var(--mono); font-size: 12px; line-height: 16px; }
+
+/* Cover */
+.cover { background: var(--accent); color: var(--on-accent); padding-block: 24px 32px; }
+.cover-top { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 16px; border-bottom: 2px solid currentColor; }
+.cover h1 { font-weight: 300; font-size: clamp(48px, 9vw, 136px); line-height: .92; letter-spacing: -.03em; margin: 48px 0 40px; text-wrap: balance; }
+.cover h1 b { font-weight: 400 }
+.cover-meta { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px var(--gutter); }
+.cover-meta div { border-top: 1px solid currentColor; padding-top: 8px; }
+.cover-meta dd { margin: 4px 0 0; font-size: 16px; line-height: 20px; }
+.cover-meta dt { font: 500 12px/16px var(--font); letter-spacing: .06em; text-transform: uppercase; }
+@media (min-width: 810px) { .cover-meta { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+@media (min-width: 1100px) { .cover-meta { grid-template-columns: repeat(6, minmax(0,1fr)); } }
+
+/* Body grid */
+.layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 0 var(--gutter); padding-block: 40px 96px; }
+.toc { display: none }
+@media (min-width: 1100px) {
+  .layout { grid-template-columns: repeat(12, minmax(0,1fr)); }
+  .toc { display: block; grid-column: 1 / 4; position: sticky; top: 24px; align-self: start; }
+  main { grid-column: 4 / -1; }
+}
+.toc ol { list-style: none; margin: 16px 0 0; padding: 0; border-top: 2px solid var(--fg); }
+.toc li a { display: grid; grid-template-columns: 32px 1fr; padding: 6px 0; border-bottom: 1px solid var(--line); text-decoration: none; font-size: 14px; line-height: 20px; }
+.toc li a:hover { background: var(--tint) }
+.toc .mono { color: var(--muted) }
+
+main { min-width: 0 }
+section { padding-top: 32px; margin-bottom: 72px; scroll-margin-top: 16px; }
+.sec-head { display: grid; grid-template-columns: 48px 1fr; align-items: baseline; border-top: 2px solid var(--fg); padding-top: 12px; margin-bottom: 24px; }
+.sec-head .mono { color: var(--muted) }
+h2 { font-weight: 300; font-size: clamp(32px, 4.4vw, 56px); line-height: 1; letter-spacing: -.02em; margin: 0; text-wrap: balance; }
+h3 { font: 500 14px/20px var(--font); letter-spacing: .06em; text-transform: uppercase; margin: 40px 0 12px; }
+p, li { max-width: 68ch; }
+p { margin: 0 0 12px }
+.lead { font-size: 22px; line-height: 30px; font-weight: 300; max-width: 44ch; margin-bottom: 24px; }
+ul.plain { padding-left: 18px; margin: 0 0 12px }
+ul.plain li { margin-bottom: 6px }
+code { font-family: var(--mono); font-size: 13px; background: var(--tint); padding: 1px 4px; overflow-wrap: anywhere; }
+
+/* Ficha: ruled label/value rows, as on the site */
+.ficha { margin: 0 0 16px; border-top: 1px solid var(--fg); }
+.ficha > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ficha dt { font: 500 12px/18px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ficha dd { margin: 0; min-width: 0 }
+@media (min-width: 640px) { .ficha > div { grid-template-columns: 210px minmax(0,1fr); } }
+
+/* Tables */
+.tbl { overflow-x: auto; margin: 0 0 16px; border-top: 1px solid var(--fg); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font: 500 11px/16px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 10px 12px 8px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.n { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+
+/* Swatches */
+.swatches { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--gutter); margin: 0 0 16px; }
+@media (min-width: 640px) { .swatches { grid-template-columns: repeat(4, minmax(0,1fr)); } }
+.sw { border: 1px solid var(--line); }
+.sw i { display: block; aspect-ratio: 1; }
+.sw div { padding: 8px; font-size: 13px; line-height: 18px; }
+.sw .mono { display: block; color: var(--muted) }
+
+/* Grid diagram */
+.gridviz { display: grid; grid-template-columns: repeat(12, minmax(0,1fr)); gap: 4px; margin: 8px 0 4px; }
+.gridviz span { height: 40px; background: var(--tint); display: grid; place-items: center; font: 11px/1 var(--mono); color: var(--muted); }
+.gridviz span.m { background: var(--accent); color: #0a0a0a }
+.gridviz-cap { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; font: 11px/16px var(--mono); color: var(--muted); margin-bottom: 16px; }
+.gridviz-cap span { border-top: 1px solid var(--fg); padding-top: 4px; }
+
+/* Rules list: square markers, as the identity uses */
+.rules { list-style: none; padding: 0; margin: 0 0 16px; border-top: 1px solid var(--fg); }
+.rules li { position: relative; padding: 10px 0 10px 24px; border-bottom: 1px solid var(--line); max-width: none; }
+.rules li::before { content: ''; position: absolute; left: 0; top: 17px; width: 8px; height: 8px; background: var(--fg); }
+.rules.no li::before { background: transparent; border: 1.5px solid var(--fg); }
+
+/* Status chips */
+.chip { display: inline-block; font: 500 11px/16px var(--font); letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; color: #0a0a0a; white-space: nowrap; }
+.c-ok { background: var(--sky) } .c-wait { background: var(--sand) } .c-open { background: var(--accent) } .c-hold { background: var(--mauve) } .c-new { background: var(--garnet) }
+
+.note { border-left: 4px solid var(--accent); background: var(--tint); padding: 12px 16px; margin: 0 0 16px; max-width: 72ch; }
+.note p:last-child { margin: 0 }
+
+.phases { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--gutter); margin-bottom: 16px; }
+@media (min-width: 810px) { .phases { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (min-width: 1300px) { .phases { grid-template-columns: repeat(4, minmax(0,1fr)); } }
+.phase { border-top: 2px solid var(--fg); padding-top: 10px; }
+.phase h4 { font-weight: 400; font-size: 22px; line-height: 26px; margin: 6px 0 8px; }
+.phase ul { padding-left: 16px; margin: 0; font-size: 14px; line-height: 20px; }
+.phase li { margin-bottom: 4px }
+
+footer.end { border-top: 2px solid var(--fg); padding-block: 16px 32px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
+</style>
+<style>
+@media print {
+  @page { size: A4; margin: 14mm 12mm }
+  :root { color-scheme: light; --bg: #ffffff; --tint: #f2f2ef; }
+  .toc { display: none !important }
+  .layout { display: block !important }
+  section { break-inside: auto; margin-bottom: 40px }
+  tr, .ficha > div, .rules li, .phase { break-inside: avoid }
+  .sec-head { break-after: avoid }
+  .cover { -webkit-print-color-adjust: exact; print-color-adjust: exact }
+  .chip, .note, .sw i, .gridviz span { -webkit-print-color-adjust: exact; print-color-adjust: exact }
+}
+</style>
+</head>
+<body>
+
+<header class="cover">
+  <div class="wrap">
+    <div class="cover-top label"><span>Artediez · Escuela de Arte nº 10</span><span>Informe de implementación</span></div>
+    <h1>artediez.es,<br><b>arquitectura v1.5<br>en producción</b></h1>
+    <dl class="cover-meta">
+      <div><dt>Para</dt><dd>Diseño, escuela y desarrollo</dd></div>
+      <div><dt>Proyecto</dt><dd>Web institucional artediez.es</dd></div>
+      <div><dt>Versión</dt><dd>v5 · 13 de diciembre de 2026</dd></div>
+      <div><dt>Rama / Base</dt><dd><code>feat/backend-ia-v2</code> · <code>artediez_v2</code></dd></div>
+      <div><dt>Diseño e IA</dt><dd>Carlos Escobero</dd></div>
+      <div><dt>Desarrollo</dt><dd>Carlos Aparicio</dd></div>
+    </dl>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-label="Índice">
+    <p class="label">Índice</p>
+    <ol>
+      <li><a href="#resumen"><span class="mono">01</span>Resumen ejecutivo (v4 → v5)</a></li>
+      <li><a href="#decisiones"><span class="mono">02</span>Decisiones y mejoras v5</a></li>
+      <li><a href="#arquitectura"><span class="mono">03</span>Arquitectura de información v1.5</a></li>
+      <li><a href="#api"><span class="mono">04</span>API pública v1.5 y RGPD</a></li>
+      <li><a href="#contenidos"><span class="mono">05</span>Modelo de contenidos y RBAC</a></li>
+      <li><a href="#migracion"><span class="mono">06</span>Pipeline determinista de datos</a></li>
+      <li><a href="#plantillas"><span class="mono">07</span>Plantillas y rutas en Next.js</a></li>
+      <li><a href="#animaciones"><span class="mono">08</span>Sistema de movimiento (GSAP/Lenis)</a></li>
+      <li><a href="#tokens"><span class="mono">09</span>Tokens, retícula y reglas</a></li>
+      <li><a href="#medios"><span class="mono">10</span>Imagen, vídeo, accesibilidad y SEO</a></li>
+      <li><a href="#updates"><span class="mono">11</span>Updates necesarios y pendientes</a></li>
+      <li><a href="#fases"><span class="mono">12</span>Estado por fases y despliegue</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+  <section id="resumen">
+    <div class="sec-head"><span class="mono">01</span><h2>Resumen ejecutivo (de v4 a v5)</h2></div>
+    <p class="lead">En la versión v4 (11 dic) quedaron cerradas en Figma la arquitectura de información v1.5 y las plantillas Hi-Fi, mientras la web pública aún mostraba la estructura heredada del WordPress antiguo. En esta <b>v5 (13 dic)</b> se ha reestructurado por completo el backend, se ha expuesto la <b>API pública v1.5</b> y se han maquetado en Next.js 16 <b>todas las páginas y animaciones del prototipo</b> conectadas en tiempo real al gestor.</p>
+
+    <dl class="ficha">
+      <div><dt>Hito alcanzado (13 dic)</dt><dd>Convergencia completa entre diseño (prototipo + Hi-Fi Figma) y sistema (Payload CMS 3.94 + Next.js 16.4 + PostgreSQL 17). El frontend legacy réplica de WordPress ha sido retirado y sustituido por las 13 plantillas de la nueva arquitectura.</dd></div>
+      <div><dt>Modelo IA v1.5</dt><dd>7 entradas de menú por intención, máximo 3 niveles de URL, 5 familias profesionales con paleta cerrada por token, 14 ciclos con distinción normativa estricta <b>LOE (5 ciclos · 120 ECTS)</b> frente a <b>LOGSE (9 ciclos · sin ECTS + proyecto final)</b>, flujo único de Actualidad (4 tipos), Tablón separado y página narrativa única para Escuela (9 capítulos desde 1871 hasta Hoy).</dd></div>
+      <div><dt>Cinco ampliaciones</dt><dd>Sobre la especificación base de v4 se han integrado cinco mejoras operativas para la escuela: <b>1)</b> parrilla semanal interactiva L–V de los 37 grupos horarios + importador CSV/Excel; <b>2)</b> guías docentes anuales validadas al 100 % desplegables dentro del mosaico 10 × 3; <b>3)</b> alias permanentes de PDF (<code>/documentos/vigente/{codigo}</code>) con caducidad RGPD <code>410 Gone</code>; <b>4)</b> calendario académico vivo filtrable por plan LOE/LOGSE; y <b>5)</b> formularios públicos moderados para empresas, proyectos de estudiantes y boletín.</dd></div>
+      <div><dt>Animaciones 1:1</dt><dd>Portado completo de <code>script.js</code> y <code>ciclo.js</code> (GSAP 3.13, ScrollTrigger, SplitText y Lenis) adaptado a navegación SPA en React 19: peso variable reactivo en titulares, onda de 7 cortes pixelados de Redaction, vuelo del vídeo desde <code>«desde ▢ 1907»</code> hasta su hueco 16:9, pixelado de fotos a 12 FPS, mosaico escalonado hora a hora y cortina del pie con subida de las 8 letras monocromas de ARTEDIEZ.</dd></div>
+      <div><dt>Verificación técnica</dt><dd><code>tsc --noEmit</code> (0 errores), <code>pnpm lint</code> (0 errores, 0 advertencias), <code>pnpm test:int</code> (8/8 tests de integración sobre RBAC, RGPD, invariante 100 % y empaquetador 10 × 3), <code>pnpm build</code> standalone limpio y migración SQL de producción generada en <code>src/migrations/</code>.</dd></div>
+      <div><dt>Fuera de alcance</dt><dd><code>Archive</code> (<code>archive.artediez.es</code>) permanece en pausa con su botón negro de espacio reservado en cabecera y menú. Cuando se active el flag <code>header.archiveActivo</code> en el gestor, el enlace pasará a activo y la entrada provisional «Proyectos» se ocultará sola del menú principal.</dd></div>
+    </dl>
+  </section>
+
+  <section id="decisiones">
+    <div class="sec-head"><span class="mono">02</span><h2>Decisiones de arquitectura y mejoras v5</h2></div>
+    <p>Al cuadrar el modelo de base de datos con el informe v4 se tomaron las siguientes decisiones para garantizar integridad editorial, cumplimiento normativo de centro público y facilidad de mantenimiento diario por Secretaría y Jefatura:</p>
+
+    <div class="tbl"><table>
+      <thead><tr><th>#</th><th>Decisión / Mejora</th><th>Qué resuelve</th><th>Implementación en v5</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="n">D1</td>
+          <td><b>Guardarraíles de diseño en el CMS</b> <span class="chip c-ok">Activo</span></td>
+          <td>Evitar que un editor rompa la retícula, introduzca colores fuera de paleta o centre párrafos como ocurría en WordPress.</td>
+          <td>En <code>familias</code> el color se elige solo entre los 5 tokens cerrados y el hex es de solo lectura. En Lexical se han deshabilitado <code>h1</code>, colores en línea, tamaños arbitrarios, sangrías y alineaciones: solo párrafos, <code>h2/h3</code>, listas, citas, tablas semánticas y bloques <code>FichaDatos</code>.</td>
+        </tr>
+        <tr>
+          <td class="n">D2</td>
+          <td><b>Correcciones académicas de v4</b> <span class="chip c-ok">Activo</span></td>
+          <td>Corregir errores históricos de clasificación detectados en la revisión de diseño.</td>
+          <td><i>Modelismo de indumentaria</i> corregido a CFGS dentro de <i>Diseño de moda</i>. <i>Grabado y estampación</i> ubicado en <i>Artes del libro</i>. Nombres oficiales con minúscula inicial en todo el sistema (sin nombres cortos). Vocabulario unificado a <i>estudiantes</i> y <i>profesorado</i>.</td>
+        </tr>
+        <tr>
+          <td class="n">M1</td>
+          <td><b>Horarios modelados + importación CSV/Excel</b> <span class="chip c-new">Mejora v5</span></td>
+          <td>Hoy los 37 horarios eran enlaces sueltos a Google Drive difíciles de consultar en móvil.</td>
+          <td>Colección <code>grupos-horarios</code> con editor visual <code>ScheduleGrid</code> e importador CSV/Excel en <code>/admin</code>, desdobles <code>G1/G2</code> y explorador público L–V filtrable por turno y grupo en <code>/estudiantes/horarios</code>, conservando el PDF oficial descargable.</td>
+        </tr>
+        <tr>
+          <td class="n">M2</td>
+          <td><b>Guías docentes en el mosaico 10 × 3</b> <span class="chip c-new">Mejora v5</span></td>
+          <td>Publicar guías docentes verificadas y ofrecer información académica en inglés para Erasmus+ sin inflar el mapa de URLs.</td>
+          <td>Flujo en 3 pasos (<code>docente</code> → <code>jefe-departamento</code> → <code>jefatura</code>) con validación matemática obligatoria del 100 % en criterios de evaluación. Al pulsar cualquier asignatura del mosaico 10 × 3 en <code>/estudios/{ciclo}</code> se despliega su cajón <code>.guia-panel</code>; los resúmenes en inglés alimentan además <code>/internacional/incoming-students</code>.</td>
+        </tr>
+        <tr>
+          <td class="n">M3</td>
+          <td><b>URLs permanentes de PDF y Modo Tablón RGPD (410)</b> <span class="chip c-new">Mejora v5</span></td>
+          <td>Los listados nominales de admisión/becas quedaban indexados en buscadores años después de vencer su plazo legal.</td>
+          <td>Ruta canónica <code>/documentos/vigente/{codigo}</code> (p. ej. <code>pec</code>, <code>pga</code>, <code>imp-09</code>). Si un PDF tiene activo <code>esTablonRgpd</code> y vence <code>caducaPublicacionAt</code>, desaparece de la API anónima y devuelve una pantalla editorial <b><code>410 Gone</code></b> con <code>X-Robots-Tag: noindex, nofollow, noarchive</code>, quedando auditable solo para Secretaría en <code>/admin</code>.</td>
+        </tr>
+        <tr>
+          <td class="n">M4</td>
+          <td><b>Calendario académico vivo LOE / LOGSE</b> <span class="chip c-new">Mejora v5</span></td>
+          <td>Diferenciar fechas de evaluación de 1.º, 2.º y convocatorias de Proyecto final LOGSE sin depender solo de un PDF estático.</td>
+          <td>Colección <code>hitos-calendario</code> conectada a un filtro en vivo (<code>Todos · Ciclos LOE · Ciclos LOGSE y Proyecto final</code>) en <code>/estudiantes/calendario</code> junto al PDF oficial descargable.</td>
+        </tr>
+        <tr>
+          <td class="n">M5</td>
+          <td><b>Formularios públicos con moderación y consentimiento RGPD</b> <span class="chip c-new">Mejora v5</span></td>
+          <td>Canalizar propuestas de empresas (prácticas FFE/FCT y empleo) y entregas de proyectos de estudiantes sin publicación directa sin filtro.</td>
+          <td>Endpoint unificado <code>POST /api/v1.5/forms</code>: ofertas en <code>/empresas</code> entran como <code>pendiente</code>; proyectos enviados por estudiantes en <code>/proyectos</code> entran siempre como <code>draft</code> y un hook en base de datos impide publicar cualquier proyecto sin <code>consentimientoRegistrado: true</code>.</td>
+        </tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="arquitectura">
+    <div class="sec-head"><span class="mono">03</span><h2>Arquitectura de información v1.5 aplicada</h2></div>
+    <p>Toda la navegación pública, el explorador relacional <code>/next-ui</code> y la estructura del panel <code>/admin</code> responden ya al mapa de 7 entradas por intención (máximo 3 niveles de profundidad):</p>
+
+    <div class="tbl"><table>
+      <thead><tr><th>#</th><th>Entrada</th><th>Rutas canónicas activas</th><th>Estado en código</th></tr></thead>
+      <tbody>
+        <tr><td class="n">01</td><td><b>Estudios</b></td><td><code>/estudios</code> (filtros <code>?familia=</code> y <code>?turno=</code>) · <code>/estudios/{ciclo}</code></td><td><span class="chip c-ok">Implementado</span></td></tr>
+        <tr><td class="n">02</td><td><b>Acceso y trámites</b></td><td><code>/acceso-y-tramites</code> (abiertos + buscador + grupos 01..05 + 06 Impresos) · <code>/acceso-y-tramites/{slug}</code></td><td><span class="chip c-ok">Implementado</span></td></tr>
+        <tr><td class="n">03</td><td><b>Estudiantes</b> (+ Tablón)</td><td><code>/estudiantes</code> · <code>/estudiantes/{horarios,calendario,proyecto-final,practicas,servicios}</code> · <code>/tablon</code> · <code>/tablon/{slug}</code></td><td><span class="chip c-ok">Implementado</span></td></tr>
+        <tr><td class="n">04</td><td><b>Proyectos</b></td><td><code>/proyectos</code> · <code>/proyectos/{slug}</code> (se oculta del menú al activar <code>header.archiveActivo</code>)</td><td><span class="chip c-ok">Implementado</span></td></tr>
+        <tr><td class="n">05</td><td><b>Actualidad</b></td><td><code>/actualidad</code> (4 tipos × 5 familias, estado vacío con 3 salidas) · <code>/actualidad/{slug}</code></td><td><span class="chip c-ok">Implementado</span></td></tr>
+        <tr><td class="n">06</td><td><b>Escuela</b></td><td><code>/escuela</code> (apertura + <code>#historia</code> 9 capítulos + documentos) · <code>/escuela/{instalaciones-y-talleres,equipo-y-departamentos,transparencia,contacto}</code></td><td><span class="chip c-ok">Implementado</span></td></tr>
+        <tr><td class="n">07</td><td><b>Internacional</b></td><td><code>/internacional</code> · <code>/internacional/{erasmus-estudiantes,incoming-students,movilidad-profesorado,centros-asociados}</code></td><td><span class="chip c-ok">Implementado</span></td></tr>
+        <tr><td class="n">Pie</td><td><b>Empresas y sistema</b></td><td><code>/empresas</code> (primer enlace legal del pie) · <code>/buscar</code> · <code>/aviso-legal</code> · <code>/privacidad</code> · <code>/accesibilidad</code> · <code>404</code> · <code>410</code></td><td><span class="chip c-ok">Implementado</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="api">
+    <div class="sec-head"><span class="mono">04</span><h2>API pública v1.5 y rutas de documentos</h2></div>
+    <p>Además del renderizado directo en servidor (RSC) de Next.js 16, se ha expuesto un contrato REST explícito bajo <code>/api/v1.5/*</code> (con soporte de idioma <code>?locale=es|en</code>) que sirve el modelo semántico limpio sin exponer colecciones internas ni usuarios:</p>
+
+    <div class="tbl"><table>
+      <thead><tr><th>Método y ruta</th><th>Respuesta / Comportamiento</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /api/v1.5/sitemap</code></td><td>Cabecera (7 entradas, flags <code>archiveActivo</code> e <code>inglesActivo</code>), 5 familias con sus 14 ciclos, 2 avisos de menú, 3 ítems del dock y pie de 6 columnas + línea legal.</td></tr>
+        <tr><td><code>GET /api/v1.5/estudios</code></td><td>Las 5 familias ordenadas con sus tokens cromáticos y los 14 ciclos con plan LOE/LOGSE, horas, ECTS y turnos.</td></tr>
+        <tr><td><code>GET /api/v1.5/estudios/:ciclo</code></td><td>Ficha completa del ciclo, mosaico <code>10 × 3</code> calculado para 1.º y 2.º, módulos fuera de mosaico, guías docentes validadas por Jefatura, proyectos y ciclos hermanos.</td></tr>
+        <tr><td><code>GET /api/v1.5/tramites</code></td><td>Listado de trámites, cálculo automático en vivo de <code>abiertos</code> según fechas de plazo e inventario de impresos numerados vigentes.</td></tr>
+        <tr><td><code>GET /api/v1.5/tablon</code></td><td>Avisos vigentes no caducados filtrables por <code>tipo</code> (Secretaría, Jefatura, Proyecto final), <code>curso</code> y <code>familia</code>.</td></tr>
+        <tr><td><code>GET /api/v1.5/actualidad</code></td><td>Flujo único paginado filtrable por los 4 tipos editoriales y las 5 familias.</td></tr>
+        <tr><td><code>GET /api/v1.5/horarios</code></td><td>Estructura de tramos de mañana y tarde + los 37 grupos horarios con sus celdas semanales L–V y enlaces PDF.</td></tr>
+        <tr><td><code>GET /api/v1.5/calendario</code></td><td>Hitos académicos del curso con alcance <code>todos</code>, <code>solo-loe</code> o <code>solo-logse</code> + PDFs vigentes de calendario.</td></tr>
+        <tr><td><code>GET /api/v1.5/partners</code></td><td>Los 43 centros asociados Erasmus+ activos y las últimas crónicas internacionales de Actualidad.</td></tr>
+        <tr><td><code>GET /api/v1.5/proyectos</code></td><td>Proyectos publicados filtrables por <code>familia</code> y <code>ciclo</code> con orientación <code>3:2</code> / <code>2:3</code>.</td></tr>
+        <tr><td><code>GET /api/v1.5/buscar?q=</code></td><td>Búsqueda federada agrupada sobre ciclos, trámites, Tablón, Actualidad, proyectos, páginas e impresos PDF.</td></tr>
+        <tr><td><code>POST /api/v1.5/forms</code></td><td>Recepción validada para <code>kind: 'newsletter' | 'empresa' | 'proyecto'</code> con creación en estado moderado/borrador.</td></tr>
+        <tr><td><code>GET /documentos/vigente/:codigo</code></td><td>Redirección/entrega del PDF vigente asociado al código permanente, o respuesta <code>410 Gone</code> con vista editorial y cabeceras <code>noindex</code> si es un listado RGPD caducado.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="contenidos">
+    <div class="sec-head"><span class="mono">05</span><h2>Modelo de contenidos en Payload y permisos (RBAC)</h2></div>
+    <p>Todas las brechas señaladas en la sección 11 del informe v4 han quedado cerradas en el esquema de Payload CMS (organizado en 7 grupos de administración en español):</p>
+
+    <div class="tbl"><table>
+      <thead><tr><th>Tipo de contenido</th><th>Estado en v4</th><th>Estado en v5 (<code>feat/backend-ia-v2</code>)</th></tr></thead>
+      <tbody>
+        <tr><td><b>Familias (5)</b></td><td><code>areas</code> con hex libre y sin orden</td><td><span class="chip c-ok">Hecho</span> Colección <code>familias</code> con <code>orden</code> (1..5) y selector cerrado <code>tokenColor</code> (<code>orange</code>, <code>sky</code>, <code>sand</code>, <code>garnet</code>, <code>mauve</code>).</td></tr>
+        <tr><td><b>Ciclos (14) y Módulos (217)</b></td><td>Faltaba palabra Redaction, plan LOE/LOGSE, ECTS opcionales y foto 3:2</td><td><span class="chip c-ok">Hecho</span> <code>programas-reglados</code> con <code>plan</code> (LOE/LOGSE; un hook limpia ECTS en LOGSE), <code>heroDisplay.palabraCraft</code>, <code>turnos</code>, <code>culminacion</code> y <code>modulos</code> con <code>horasSemanales</code> y <code>fueraDeMosaicoSemanal</code>.</td></tr>
+        <tr><td><b>Guías docentes</b></td><td>No existía</td><td><span class="chip c-ok">Hecho</span> <code>guias-docentes</code> con flujo en 3 estados, unidades didácticas, ponderación al 100 % validada y <i>Course Overview</i> en inglés.</td></tr>
+        <tr><td><b>Horarios y Calendario</b></td><td>Enlaces sueltos en entradas de blog</td><td><span class="chip c-ok">Hecho</span> <code>grupos-horarios</code> (editor visual L–V + CSV/Excel), global <code>estructura-horaria</code> y colección <code>hitos-calendario</code>.</td></tr>
+        <tr><td><b>Trámites (22)</b></td><td>Faltaban módulos opcionales y asunto copiable</td><td><span class="chip c-ok">Hecho</span> Esqueleto fijo (<code>paraQuien</code>, 3 <code>datosClave</code>, <code>comoPresentarlo.asuntoCorreo</code>, relacionados y avisos vinculados) + los 8 módulos opcionales del Hi-Fi.</td></tr>
+        <tr><td><b>Tablón (26 avisos)</b></td><td>Mezclado con noticias en <code>posts</code></td><td><span class="chip c-ok">Hecho</span> Colección independiente <code>avisos</code> con <code>tipo</code>, <code>cursoDirigido</code>, <code>nota</code>, adjuntos PDF, <code>destacado</code> y <code>caducaAt</code>.</td></tr>
+        <tr><td><b>Actualidad (503 entradas)</b></td><td>7 blogs separados y 41 categorías</td><td><span class="chip c-ok">Hecho</span> Colección única <code>actualidad</code> con los 4 tipos, relación con familias/ciclos, vídeo 16:9 con pie, enlace externo, bloque de fecha/hora/lugar para actividades/expos y bloque de certamen/premiados.</td></tr>
+        <tr><td><b>Escuela (9 capítulos)</b></td><td>Páginas sueltas</td><td><span class="chip c-ok">Hecho</span> Global <code>escuela</code> + colección <code>capitulos-historia</code> (<code>orden</code> 1..9, <code>anioEtiqueta</code>, <code>placaCalle</code>, <code>tokenColorEpoca</code>, <code>palabraRedaction</code>).</td></tr>
+        <tr><td><b>Proyectos (235)</b></td><td>Faltaba salida profesional, orientación y fotógrafo/a</td><td><span class="chip c-ok">Hecho</span> <code>salidaProfesionalClave</code>, autodescubrimiento <code>3:2</code> / <code>2:3</code> con sharp, <code>creditosTexto</code>, <code>fotografo</code> y bloqueo de publicación sin <code>consentimientoRegistrado</code>.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Matriz de roles (6 perfiles verificados por test de integración)</h3>
+    <ul class="rules">
+      <li><b>Administración (<code>admin</code>)</b>: gestión total del esquema, usuarios y configuración.</li>
+      <li><b>Jefatura de Estudios (<code>jefatura</code>)</b>: publicación final de guías docentes, grupos horarios, calendario, ciclos, módulos y avisos del Tablón.</li>
+      <li><b>Secretaría (<code>secretaria</code>)</b>: gestión completa de Acceso y trámites, avisos del Tablón, documentos/impresos PDF (incluida auditoría de listados RGPD caducados) y moderación de ofertas de empresas.</li>
+      <li><b>Comunicación / Edición (<code>editor</code>)</b>: Actualidad, proyectos, publicaciones, páginas institucionales, narrativa de Escuela, menú y pie.</li>
+      <li><b>Jefatura de Departamento (<code>jefe-departamento</code>)</b>: permisos acotados a su familia/departamento para revisar guías docentes, publicar entradas de Actualidad y validar proyectos de estudiantes.</li>
+      <li><b>Profesorado (<code>docente</code>)</b>: edición en borrador y envío a revisión departamental de sus guías docentes asignadas y carga de borradores de proyectos (sin permiso de autopublicación ni acceso a Secretaría/Tablón).</li>
+    </ul>
+  </section>
+
+  <section id="migracion">
+    <div class="sec-head"><span class="mono">06</span><h2>Pipeline determinista de transformación y carga</h2></div>
+    <p>Para no depender de ediciones manuales frágiles durante la transición desde WordPress multisite, se ha construido un transformador determinista en dos etapas documentado en <code>scripts/wp-transform/README.md</code>:</p>
+
+    <dl class="ficha">
+      <div><dt>Etapa 1 · <code>pnpm wp:transform</code></dt><dd>Proceso puro en local (~150 ms, sin red ni base de datos) que lee la exportación de <code>data/wp/</code> y el prototipo y genera los JSON normalizados hacia IA v1.5 en <code>data/transformed/</code> junto con un registro de auditoría documento a documento (<code>_ledger.json</code>).</dd></div>
+      <div><dt>Etapa 2 · <code>pnpm wp:load --reset</code></dt><dd>Cargador idempotente sobre PostgreSQL (<code>artediez_v2</code>) que normaliza HTML a Lexical semántico (convirtiendo <code>h1→h2</code> y <code>h4..h6→h3</code>), enlaza medios locales disponibles, puebla los 6 globales y crea las 6 cuentas RBAC de prueba.</dd></div>
+      <div><dt>Inspector en <code>/admin</code></dt><dd>Cada documento migrado muestra en la barra lateral el componente <code>MigrationInspector</code> con el sitio WordPress de origen, ID original, URL antigua y regla aplicada.</dd></div>
+    </dl>
+
+    <div class="tbl"><table>
+      <thead><tr><th>Colección cargada en <code>artediez_v2</code></th><th>Registros</th><th>Detalle</th></tr></thead>
+      <tbody>
+        <tr><td>Familias y Ciclos</td><td class="n">5 · 14</td><td>5 LOE (120 ECTS) y 9 LOGSE (sin ECTS + proyecto final), con 217 módulos curriculares</td></tr>
+        <tr><td>Horarios, Guías e Hitos</td><td class="n">37 · 4 · 3</td><td>37 grupos horarios (mañana y tarde), 4 guías docentes tipo validadas al 100 % y 3 hitos base</td></tr>
+        <tr><td>Trámites y Tablón</td><td class="n">22 · 26</td><td>22 trámites clasificados en los 5 momentos del curso + 18 impresos numerados catalogados y 26 avisos</td></tr>
+        <tr><td>Actualidad y Proyectos</td><td class="n">503 · 235</td><td>Unificación de los 7 blogs antiguos y catálogo inicial de proyectos con salidas profesionales</td></tr>
+        <tr><td>Escuela, Páginas y Socios</td><td class="n">9 · 25 · 43</td><td>9 capítulos históricos (1871–Hoy), 25 páginas institucionales/legales y 43 escuelas socias Erasmus+</td></tr>
+        <tr><td>Redirecciones <code>308</code></td><td class="n">1.042</td><td>Mapa determinista completo desde todas las URLs antiguas de WordPress (español, inglés y subblogs)</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="plantillas">
+    <div class="sec-head"><span class="mono">07</span><h2>Plantillas y rutas maquetadas en Next.js 16</h2></div>
+    <p>Todas las plantillas del roadmap (tanto las 11 del MVP como las páginas de sistema, búsqueda y formularios) están implementadas bajo <code>src/app/(frontend)/[lang]/</code>:</p>
+
+    <div class="tbl"><table>
+      <thead><tr><th>#</th><th>Plantilla</th><th>Archivo principal</th><th>Estado en v5</th></tr></thead>
+      <tbody>
+        <tr><td class="n">01</td><td>Globales (cabecera, menú 3 col., pie 6 col., cursor, dock)</td><td><code>src/components/frontend/Chrome.tsx</code></td><td><span class="chip c-ok">Maquetada y conectada</span></td></tr>
+        <tr><td class="n">02</td><td>Home</td><td><code>src/app/(frontend)/[lang]/page.tsx</code></td><td><span class="chip c-ok">Maquetada y conectada</span></td></tr>
+        <tr><td class="n">03</td><td>Ficha de ciclo (con mosaico 10 × 3 + cajón de Guía docente)</td><td><code>src/app/(frontend)/[lang]/estudios/[ciclo]/page.tsx</code></td><td><span class="chip c-ok">Maquetada y conectada</span></td></tr>
+        <tr><td class="n">04</td><td>Índice de trámites (plazo abierto + buscador + 01..06)</td><td><code>src/app/(frontend)/[lang]/acceso-y-tramites/page.tsx</code></td><td><span class="chip c-ok">Maquetada y conectada</span></td></tr>
+        <tr><td class="n">05</td><td>Página de trámite (esqueleto fijo + 8 módulos + copiar asunto)</td><td><code>src/app/(frontend)/[lang]/acceso-y-tramites/[slug]/page.tsx</code></td><td><span class="chip c-ok">Maquetada y conectada</span></td></tr>
+        <tr><td class="n">06</td><td>Portadas de Estudiantes e Internacional</td><td><code>estudiantes/page.tsx</code> · <code>internacional/page.tsx</code></td><td><span class="chip c-ok">Maquetada y conectada</span></td></tr>
+        <tr><td class="n">07</td><td>Portada de Estudios (filtros Familia/Turno + preview 3:2)</td><td><code>src/app/(frontend)/[lang]/estudios/page.tsx</code></td><td><span class="chip c-ok">Maquetada y conectada</span></td></tr>
+        <tr><td class="n">08</td><td>Listados con filtros (Actualidad y Tablón + 3 salidas vacío)</td><td><code>actualidad/page.tsx</code> · <code>tablon/page.tsx</code></td><td><span class="chip c-ok">Maquetada y conectada</span></td></tr>
+        <tr><td class="n">09</td><td>Detalle de Noticia (con ficha fecha/hora/lugar) y Aviso</td><td><code>actualidad/[slug]/page.tsx</code> · <code>tablon/[slug]/page.tsx</code></td><td><span class="chip c-ok">Maquetada y conectada</span></td></tr>
+        <tr><td class="n">10</td><td>Escuela narrativa (apertura + 9 capítulos + placa calle + años)</td><td><code>src/app/(frontend)/[lang]/escuela/page.tsx</code></td><td><span class="chip c-ok">Maquetada y conectada</span></td></tr>
+        <tr><td class="n">11</td><td>Páginas institucionales, horarios L–V, calendario y empresas</td><td><code>src/app/(frontend)/[lang]/[...slug]/page.tsx</code></td><td><span class="chip c-ok">Maquetada y conectada</span></td></tr>
+        <tr><td class="n">12</td><td>Sistema: Buscador federado, <code>404</code> y <code>410</code> RGPD</td><td><code>buscar/page.tsx</code> · <code>not-found.tsx</code> · <code>documentos/vigente/</code></td><td><span class="chip c-ok">Maquetada y conectada</span></td></tr>
+        <tr><td class="n">13</td><td>Proyectos y detalle (con formulario moderado de estudiantes)</td><td><code>proyectos/page.tsx</code> · <code>proyectos/[slug]/page.tsx</code></td><td><span class="chip c-ok">Provisional hasta Archive</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="animaciones">
+    <div class="sec-head"><span class="mono">08</span><h2>Sistema de movimiento portado 1:1 (GSAP + Lenis)</h2></div>
+    <p>Se ha creado un motor reactivo a rutas (<code>src/components/frontend/MotionEngine.tsx</code>) que carga los binarios originales de <code>public/vendor/</code> (GSAP 3.13, ScrollTrigger, SplitText y Lenis) y limpia/reinicializa los contextos en cada transición cliente de Next.js:</p>
+
+    <ul class="rules">
+      <li><b>Titulares con peso variable y 7 cortes de Redaction</b>: <code>SplitText</code> divide por líneas, palabras y caracteres con máscara de línea y bloquea el ancho en <code>em</code> de cada carácter. Cerca del puntero (o mediante una onda horizontal en reposo), Space Grotesk interpola su peso entre <code>300</code> y <code>700</code> mientras las palabras <code>[data-craft]</code> recorren a 12 FPS los cortes <code>Redaction 10 .. 100</code> sin desplazar una sola letra vecina.</li>
+      <li><b>Vídeo viajero desde el titular</b>: en la home, el reproductor nace encajado a <code>3:2</code> dentro de <code>«desde ▢ 1907»</code> y vuela en diagonal con el scroll hasta su contenedor <code>16:9</code> en columnas 4–12, sosteniéndose fijo durante un <code>30svh</code> de scroll extra y cubriendo con el póster los 3 primeros segundos de interfaz de YouTube.</li>
+      <li><b>Pixelado por pasos a 12 FPS en tarjetas</b>: todas las fotografías están nítidas en reposo; al entrar con puntero fino un <code>&lt;canvas&gt;</code> superpuesto recorre 5 niveles de grano (<code>[0, 12, 24, 36, 48]</code>) con recorte exacto <code>object-fit: cover</code> y regresa paso a paso a la foto limpia al salir.</li>
+      <li><b>Cursor negativo con lectura cromática (<code>surfaceOf</code>)</b>: cuadrado de 14 px en <code>mix-blend-mode: difference</code> sobre papel y fotos que pasa a tinta sobre fondos pastel (detectando incluso animaciones CSS en vuelo y subrayados <code>&lt;mark&gt;</code>) y se abre sin parpadeos como etiqueta de 88 px (<code>VER</code>, <code>LEER</code>, <code>IR</code>, <code>MAPA</code>, <code>SONIDO</code>).</li>
+      <li><b>Cortina de menú, plegado de noticias, mosaico escalonado y pie</b>: apertura del menú con <code>clip-path</code> + dibujo vertical de filetes (<code>--ls</code>); plegado del dock hacia la esquina en <code>Últimas noticias +</code>; dibujo hora a hora en 30 pasos cuantizados (<code>steps(var(--n))</code>) del mosaico curricular 10 × 3; y efecto cortina sobre el pie sticky con subida escalonada de las 8 letras monocromas de <code>ARTEDIEZ</code>.</li>
+      <li><b>Accesibilidad de movimiento</b>: con <code>prefers-reduced-motion: reduce</code> (o si GSAP no carga en 5 s), el script de cabecera retira <code>js-anim</code>, desactiva Lenis y muestra toda la página estática y 100 % legible desde el primer fotograma.</li>
+    </ul>
+  </section>
+
+  <section id="tokens">
+    <div class="sec-head"><span class="mono">09</span><h2>Tokens, retícula y cumplimiento de reglas</h2></div>
+    <p>Se mantienen intactos todos los tokens en <code>:root</code>, la escala tipográfica fluida (<code>--t-m</code> y <code>--t-d</code> entre 375, 810 y 1440 px) y las reglas de estilo fijadas en v4:</p>
+    <div class="swatches">
+      <div class="sw"><i style="background:#ff9f8a"></i><div>01 · Comunicación gráfica<span class="mono">--c-orange #ff9f8a</span></div></div>
+      <div class="sw"><i style="background:#a9c9ff"></i><div>02 · Artes del libro<span class="mono">--c-sky #a9c9ff</span></div></div>
+      <div class="sw"><i style="background:#f3d6bd"></i><div>03 · Diseño de producto<span class="mono">--c-sand #f3d6bd</span></div></div>
+      <div class="sw"><i style="background:#d9929f"></i><div>04 · Diseño de interiores<span class="mono">--c-garnet #d9929f</span></div></div>
+      <div class="sw"><i style="background:#c7b2e6"></i><div>05 · Diseño de moda<span class="mono">--c-mauve #c7b2e6</span></div></div>
+      <div class="sw"><i style="background:#0a0a0a"></i><div>Tinta (siempre sobre pastel)<span class="mono">--ink #0a0a0a</span></div></div>
+      <div class="sw"><i style="background:#fafafa"></i><div>Papel<span class="mono">--paper #fafafa</span></div></div>
+      <div class="sw"><i style="background:#efefec"></i><div>Tinte<span class="mono">--tint #efefec</span></div></div>
+    </div>
+    <div class="gridviz" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span class="m">4</span><span class="m">5</span><span class="m">6</span><span class="m">7</span><span class="m">8</span><span class="m">9</span><span class="m">10</span><span class="m">11</span><span class="m">12</span></div>
+    <div class="gridviz-cap" aria-hidden="true"><span>Módulo 1 · etiqueta / vacío</span><span>Módulo 2 · inicio de tablas</span><span>Módulo 3</span><span>Módulo 4</span></div>
+    <ul class="plain">
+      <li><code>border-radius: 0</code> global; iconos solo desde el sprite SVG en inglete; wordmark del pie exclusivamente en negro sobre blanco.</li>
+      <li>En la ficha de ciclo se aplicó la revisión del 11 dic: sin filete superior ni «Escuela de Arte nº 10 · Madrid», etiqueta «Ciclo formativo de grado superior» sobre el titular y chip de familia sin flecha apuntando a su filtro en <code>/estudios</code>.</li>
+      <li>En <code>/escuela</code> la placa de calle y el índice de años se retiran automáticamente (<code>.is-away</code>) al entrar el pie para no solapar nunca el logotipo final.</li>
+    </ul>
+  </section>
+
+  <section id="medios">
+    <div class="sec-head"><span class="mono">10</span><h2>Imagen, vídeo, accesibilidad y SEO: situación actual</h2></div>
+    <dl class="ficha">
+      <div><dt>Vídeo institucional</dt><dd>El componente intenta cargar primero <code>/video/artediez.mp4</code> y pasa automáticamente a <code>youtube-nocookie.com</code> (<code>mxXMr9ep6Vg</code>) mientras la escuela entrega el archivo MP4 original a 1080p.</dd></div>
+      <div><dt>Imágenes y PDF</dt><dd>Las fotos del prototipo y las miniaturas descargadas se sirven localmente; el resto de adjuntos históricos enlazan al origen hasta recibir la carpeta <code>wp-content/uploads</code> por backup/FTP para reingestarlos con <code>pnpm wp:load</code>.</dd></div>
+      <div><dt>Accesibilidad (RD 1112/2018)</dt><dd>Implementados <code>skip-link</code>, control de pausa/play en vídeo (WCAG 2.2.2), gestión de foco e <code>inert</code> en menú a pantalla completa, navegación por teclado en carrusel de noticias y pestañas de trámites, y desactivación completa de movimiento con <code>prefers-reduced-motion</code>. Pendiente pasada final con lectores de pantalla (VoiceOver/NVDA) sobre staging.</dd></div>
+      <div><dt>Redirecciones SEO</dt><dd>Las <b>1.042 redirecciones permanentes (<code>308</code>)</b> desde el árbol antiguo de WordPress y los 7 blogs de departamento están activas y probadas.</dd></div>
+    </dl>
+  </section>
+
+  <section id="updates">
+    <div class="sec-head"><span class="mono">11</span><h2>Updates necesarios y decisiones pendientes</h2></div>
+    <p class="lead">Todo el bloque estructural de código (arquitectura IA v1.5, API, plantillas y animaciones) ha pasado de «Por hacer» a «Hecho». Estos son los <b>updates concretos que faltan antes del lanzamiento público</b>, ordenados por responsable:</p>
+
+    <h3>A · Updates de Desarrollo e Infraestructura</h3>
+    <div class="tbl"><table>
+      <thead><tr><th>Update técnico</th><th>Estado</th><th>Acción concreta</th></tr></thead>
+      <tbody>
+        <tr><td><b>1. Despliegue de <code>artediez_v2</code> en VM de staging + Basic Auth</b></td><td><span class="chip c-open">Siguiente paso</span></td><td>Subir la rama/PR y volcar <code>artediez_v2</code> con <code>./deploy/scripts/push-data.sh</code> (ya actualizado para detectar <code>artediez_v2</code>). Añadir usuario/contraseña HTTP Basic Auth en <code>deploy/Caddyfile</code> mientras dure la revisión interna.</td></tr>
+        <tr><td><b>2. Cabeceras de seguridad y caché inmutable en Caddy</b></td><td><span class="chip c-open">Por hacer</span></td><td>Portar a <code>deploy/Caddyfile</code> las cabeceras de <code>vercel.json</code> (<code>X-Frame-Options: DENY</code>, <code>Permissions-Policy</code>) y <code>Cache-Control: public, max-age=31536000, immutable</code> para <code>/fonts/*</code>, <code>/vendor/*</code> y <code>/_next/static/*</code>.</td></tr>
+        <tr><td><b>3. Correo saliente SMTP y avisos de moderación</b></td><td><span class="chip c-open">Por hacer</span></td><td>Configurar adaptador SMTP en Payload para recuperación de contraseñas del personal, confirmación del boletín y aviso por correo a Secretaría/Departamentos cuando entra una oferta en <code>/empresas</code> o un proyecto en borrador.</td></tr>
+        <tr><td><b>4. Caché de consultas con invalidación por tags</b></td><td><span class="chip c-open">Por hacer</span></td><td>Activar caché de servidor en producción revalidada por los hooks <code>afterChange</code> de Payload (<code>revalidateTag</code>), manteniendo <code>draftMode</code> y Live Preview en tiempo real.</td></tr>
+        <tr><td><b>5. SEO técnico final (<code>sitemap.xml</code>, JSON-LD, <code>hreflang</code>)</b></td><td><span class="chip c-open">Por hacer</span></td><td>Añadir generador dinámico <code>app/sitemap.ts</code>, datos estructurados <code>EducationalOrganization</code> y <code>Course</code> en los 14 ciclos, etiquetas <code>hreflang</code> ES/EN y optimizar fotos con <code>AVIF/WebP</code> al cargar <code>wp-content/uploads</code>.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>B · Revisión y entregas de Diseño</h3>
+    <div class="tbl"><table>
+      <thead><tr><th>Tema de diseño</th><th>Estado</th><th>Qué validar en el nuevo staging</th></tr></thead>
+      <tbody>
+        <tr><td><b>1. Revisión visual en staging (375, 810 y 1440 px)</b></td><td><span class="chip c-wait">Listo para revisar</span></td><td>Validar en navegador las 13 plantillas conectadas a datos reales y las transiciones SPA de GSAP/Lenis.</td></tr>
+        <tr><td><b>2. Componentes resueltos directamente en código</b></td><td><span class="chip c-wait">Revisar en staging</span></td><td>Validar diseño en código de: ficha de fecha/hora/lugar en actividades y exposiciones, cajón desplegable <code>.guia-panel</code> dentro del mosaico 10 × 3, parrilla interactiva L–V de horarios, formularios de <code>/empresas</code> y <code>/proyectos</code>, buscador <code>/buscar</code>, <code>404</code> y pantalla <code>410 Gone</code> RGPD.</td></tr>
+        <tr><td><b>3. Favicons e imagen Open Graph</b></td><td><span class="chip c-open">Por entregar</span></td><td>Entregar <code>favicon.svg</code>, <code>favicon-32.png</code>, <code>apple-touch-icon.png</code> e imagen Open Graph institucional por defecto.</td></tr>
+        <tr><td><b>4. Clasificación de proyectos por salida profesional</b></td><td><span class="chip c-wait">Revisar</span></td><td>Revisar la asignación inicial de salidas en los proyectos de Gráfica impresa y criterio para el resto de ciclos.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>C · Material y decisiones de la Escuela</h3>
+    <div class="tbl"><table>
+      <thead><tr><th>Material / Decisión institucional</th><th>Estado</th><th>Impacto</th></tr></thead>
+      <tbody>
+        <tr><td><b>1. Copia de <code>wp-content/uploads</code> (backup o FTP)</b></td><td><span class="chip c-wait">Falta material</span></td><td>Necesaria para alojar en propio servidor las ~4.200 imágenes y PDFs históricos sin depender del WordPress antiguo.</td></tr>
+        <tr><td><b>2. Vídeo institucional original a 1080p (MP4)</b></td><td><span class="chip c-wait">Falta material</span></td><td>Colocar en <code>public/video/artediez.mp4</code> para eliminar por completo la carga desde YouTube y cualquier aviso de cookies de terceros.</td></tr>
+        <tr><td><b>3. Validación académica de los 14 ciclos y Tablón</b></td><td><span class="chip c-wait">Confirmar</span></td><td>Confirmar turnos y planes LOE/LOGSE de los 14 ciclos, adscripción de <i>Grabado y estampación</i> en <i>Artes del libro</i>, tipos definitivos del Tablón y revisión de la palabra «alumnos» salvo citas históricas en <code>/escuela</code>.</td></tr>
+        <tr><td><b>4. Fotografías 3:2 de ciclos, archivo histórico y fichas</b></td><td><span class="chip c-wait">Falta material</span></td><td>1 foto 3:2 por cada uno de los 14 ciclos (hover en <code>/estudios</code>), fotos de archivo de <code>/escuela</code> (1872, 1907, 1918, hoy), textos definitivos de las 5 familias, socios Erasmus actualizados y consentimientos firmados de proyectos de estudiantes.</td></tr>
+        <tr><td><b>5. Alcance del inglés (<code>/en</code>) y dominio/hosting CAM</b></td><td><span class="chip c-open">Por decidir</span></td><td>Decidir si se activa el selector <code>EN</code> en toda la web o solo en Internacional y oferta académica, y confirmar gestión de DNS y requisitos de la Comunidad de Madrid.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="fases">
+    <div class="sec-head"><span class="mono">12</span><h2>Estado actualizado de las fases</h2></div>
+    <div class="phases">
+      <div class="phase"><span class="mono">Fase 1</span><h4>Base</h4><ul><li>Arquitectura Payload + Next.js <span class="chip c-ok">Hecho</span></li><li>Docker, migraciones y staging <span class="chip c-ok">Hecho</span></li><li>Tokens, retícula, cabecera, menú 3 col., pie 6 col. y cursor <span class="chip c-ok">Hecho</span></li></ul></div>
+      <div class="phase"><span class="mono">Fase 2</span><h4>Plantillas y movimiento</h4><ul><li>13 plantillas maquetadas en Next.js conectadas al CMS <span class="chip c-ok">Hecho</span></li><li>API pública v1.5 y RGPD 410 <span class="chip c-ok">Hecho</span></li><li>Animaciones GSAP/SplitText/Lenis <span class="chip c-ok">Hecho</span></li><li>Revisión visual en staging <span class="chip c-open">Ahora</span></li></ul></div>
+      <div class="phase"><span class="mono">Fase 3</span><h4>Contenido</h4><ul><li>Modelo IA v1.5, RBAC y pipeline determinista <span class="chip c-ok">Hecho</span></li><li>14 ciclos, 22 trámites, 9 capítulos, 1.042 redirects <span class="chip c-ok">Hecho</span></li><li>Ingesta de <code>wp-content/uploads</code> y MP4 1080p <span class="chip c-wait">Pendiente escuela</span></li></ul></div>
+      <div class="phase"><span class="mono">Fase 4</span><h4>Lanzamiento</h4><ul><li>Basic Auth staging + cabeceras Caddy + SMTP</li><li><code>sitemap.xml</code>, JSON-LD y auditoría WCAG 2.1 AA</li><li>Formación por rol (Secretaría, Jefatura, Edición)</li><li>Cambio de DNS y puesta en producción</li></ul></div>
+    </div>
+  </section>
+
+  </main>
+</div>
+
+<footer class="wrap end mono">
+  <span>Artediez · Escuela de Arte nº 10 · Madrid</span>
+  <span>Informe de implementación v5 · 13 de diciembre de 2026 · Diseño: Carlos Escobero · Desarrollo: Carlos Aparicio</span>
+</footer>
+
+</body>
+</html>
