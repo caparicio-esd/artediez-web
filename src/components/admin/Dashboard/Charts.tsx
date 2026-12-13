@@ -686,11 +686,11 @@ export function EditorialCharts({
         <header className="adz-panel__head">
           <h2>
             <span className="adz-ico adz-ico--pie" aria-hidden />
-            Publicaciones por blog
+            Distribución por colección
           </h2>
           {selectedBlog ? (
-            <Link href={`${adminRoute}/collections/posts?where[blog][equals]=${selectedBlog.id}`}>
-              Ver blog →
+            <Link href={`${adminRoute}/collections/${selectedBlog.slug}`}>
+              Abrir colección →
             </Link>
           ) : (
             <span className="adz-panel__hint">Pulsa para filtrar</span>
@@ -744,7 +744,7 @@ export function EditorialCharts({
                 {fmtNum(focusedBlog ? focusedBlog.count : data.total)}
               </span>
               <span className="adz-donut__sub">
-                {focusedBlog ? fmtPct(focusedBlog.count, data.total) : 'noticias'}
+                {focusedBlog ? fmtPct(focusedBlog.count, data.total) : 'registros'}
               </span>
               <span
                 className={`adz-donut__tag${focusedBlog ? ' is-active' : ''}`}
@@ -757,7 +757,7 @@ export function EditorialCharts({
                     : undefined
                 }
               >
-                {focusedBlog ? focusedBlog.label : `${slices.length} blogs`}
+                {focusedBlog ? focusedBlog.label : `${slices.length} tipos`}
               </span>
             </div>
           </div>

@@ -731,3 +731,23 @@ summary {
   cursor: pointer;
   font-weight: 500;
 }
+.preview-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 20px;
+  background: #fef3c7;
+  border-bottom: 1px solid #f59e0b;
+  color: #78350f;
+  font-size: 13px;
+}
+.preview-banner button {
+  padding: 4px 10px;
+  border: 1px solid #d97706;
+  background: #fff;
+  color: #78350f;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}

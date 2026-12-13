@@ -2,18 +2,11 @@ import { s3Storage } from '@payloadcms/storage-s3'
 import type { Plugin } from 'payload'
 
 /**
- * Where uploaded files (images, PDFs, CVs) live, chosen with MEDIA_STORAGE:
+ * Storage configuration for uploaded files (`media`, `documentos`, `candidaturas`).
  *
- * - `local` (default): on disk, under uploads/<collection> (not in git).
- * - `s3`: in an S3-compatible bucket (AWS S3, Cloudflare R2, MinIO…), one folder per collection:
- *   media/, documentos/, candidaturas/. `pnpm media:sync` copies the local files there.
- *
- * Files are served through Payload (/api/<collection>/file/…) in both modes, so access control
- * keeps working (CVs stay private). With S3_PUBLIC_URL set, public images and PDFs link straight
- * to the bucket or its CDN instead.
- *
- * The plugin is always registered with `alwaysInsertFields`, so the `prefix` column exists in both
- * modes and switching MEDIA_STORAGE never changes the database schema.
+ * Note: `documentos` and `candidaturas` are ALWAYS served through Payload's `/api/<collection>/file/…`
+ * handler even when `S3_PUBLIC_URL` is configured, so that RGPD Bulletin Board expiration
+ * (`esTablonRgpd` + `caducaPublicacionAt`) and private CV access rules are strictly enforced.
  */
 
 export const MEDIA_STORAGE = (process.env.MEDIA_STORAGE || 'local').toLowerCase() as 'local' | 's3'
@@ -27,13 +20,12 @@ if (MEDIA_STORAGE === 's3') {
   if (missing.length) throw new Error(`MEDIA_STORAGE=s3 needs ${missing.join(', ')}`)
 }
 
-/** S3 client settings, shared with scripts/media-sync.ts. */
 export const s3Config = () => ({
   bucket: process.env.S3_BUCKET || '',
   config: {
-    region: process.env.S3_REGION || 'auto', // "auto" is what R2 expects
-    endpoint: process.env.S3_ENDPOINT || undefined, // empty = AWS
-    forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true', // MinIO
+    region: process.env.S3_REGION || 'auto',
+    endpoint: process.env.S3_ENDPOINT || undefined,
+    forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
     credentials: {
       accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
       secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
@@ -41,7 +33,6 @@ export const s3Config = () => ({
   },
 })
 
-/** Folder (key prefix) of each upload collection in the bucket; same names as under uploads/. */
 export const STORAGE_PREFIXES = {
   media: 'media',
   documentos: 'documentos',
@@ -50,7 +41,6 @@ export const STORAGE_PREFIXES = {
 
 const publicUrl = process.env.S3_PUBLIC_URL?.replace(/\/$/, '')
 
-/** Public files may skip Payload and link to the bucket/CDN; CVs never do. */
 const publicCollection = (prefix: string) =>
   publicUrl
     ? {
@@ -68,7 +58,7 @@ export const mediaStorage = (): Plugin =>
     ...s3Config(),
     collections: {
       media: publicCollection(STORAGE_PREFIXES.media),
-      documentos: publicCollection(STORAGE_PREFIXES.documentos),
+      documentos: { prefix: STORAGE_PREFIXES.documentos },
       candidaturas: { prefix: STORAGE_PREFIXES.candidaturas },
     },
   })

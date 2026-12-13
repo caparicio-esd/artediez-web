@@ -1,13 +1,14 @@
 import type { CollectionConfig } from 'payload'
 import { adminOrSelf, isAdmin, isAdminField, ROLES } from '@/access'
+import { ROLE_LABELS } from '@/components/admin/labels'
 
 export const Users: CollectionConfig = {
   slug: 'users',
   labels: { singular: 'Usuario', plural: 'Usuarios' },
   admin: {
-    group: 'Sistema',
+    group: '7. Taxonomías y Sistema',
     useAsTitle: 'email',
-    defaultColumns: ['email', 'nombre', 'roles', 'areas'],
+    defaultColumns: ['email', 'nombre', 'roles', 'departamentos', 'perfilPersonal'],
   },
   auth: {
     tokenExpiration: 60 * 60 * 8, // 8 h
@@ -24,12 +25,39 @@ export const Users: CollectionConfig = {
     unlock: isAdmin,
   },
   hooks: {
-    // The first user in the system ("create first user" screen) becomes admin.
     beforeChange: [
       async ({ operation, data, req }) => {
-        if (operation !== 'create') return data
-        const { totalDocs } = await req.payload.count({ collection: 'users', req })
-        if (totalDocs === 0) data.roles = ['admin']
+        if (operation === 'create') {
+          const { totalDocs } = await req.payload.count({ collection: 'users', req })
+          if (totalDocs === 0) data.roles = ['admin']
+        }
+        // Sync denormalized `familias` from assigned `departamentos` so JWT-scoped checks stay fast.
+        if (Array.isArray(data.departamentos) && data.departamentos.length > 0) {
+          const deptIds = data.departamentos.map((d: unknown) =>
+            typeof d === 'object' && d ? (d as { id: number }).id : d,
+          )
+          const { docs } = await req.payload.find({
+            collection: 'departamentos',
+            where: { id: { in: deptIds } },
+            depth: 0,
+            limit: 50,
+            req,
+          })
+          const famIds = [
+            ...new Set(
+              docs
+                .map((d) =>
+                  typeof d.familiaVinculada === 'object' && d.familiaVinculada
+                    ? d.familiaVinculada.id
+                    : d.familiaVinculada,
+                )
+                .filter(Boolean),
+            ),
+          ]
+          data.familias = famIds
+        } else if (data.departamentos !== undefined) {
+          data.familias = []
+        }
         return data
       },
     ],
@@ -42,19 +70,49 @@ export const Users: CollectionConfig = {
       hasMany: true,
       required: true,
       defaultValue: ['editor'],
-      options: ROLES.map((r) => ({ label: r, value: r })),
+      options: ROLES.map((r) => ({ label: ROLE_LABELS[r] ?? r, value: r })),
       saveToJWT: true,
       access: { create: isAdminField, update: isAdminField },
     },
     {
-      name: 'areas',
+      name: 'departamentos',
+      label: 'Departamentos asignados',
       type: 'relationship',
-      relationTo: 'areas',
+      relationTo: 'departamentos',
       hasMany: true,
       saveToJWT: true,
       admin: {
-        condition: (data) => Array.isArray(data?.roles) && data.roles.includes('area'),
-        description: 'Áreas que puede editar un usuario con rol "area".',
+        condition: (data) =>
+          Array.isArray(data?.roles) &&
+          (data.roles.includes('jefe-departamento') || data.roles.includes('docente')),
+        description: 'Departamentos sobre los que opera una Jefatura de Departamento.',
+      },
+      access: { create: isAdminField, update: isAdminField },
+    },
+    {
+      name: 'familias',
+      label: 'Familias vinculadas (automático)',
+      type: 'relationship',
+      relationTo: 'familias',
+      hasMany: true,
+      saveToJWT: true,
+      admin: {
+        readOnly: true,
+        position: 'sidebar',
+        condition: (data) => Array.isArray(data?.roles) && data.roles.includes('jefe-departamento'),
+        description: 'Derivado automáticamente de los departamentos asignados.',
+      },
+      access: { create: isAdminField, update: isAdminField },
+    },
+    {
+      name: 'perfilPersonal',
+      label: 'Ficha de Personal (Claustro)',
+      type: 'relationship',
+      relationTo: 'personal',
+      saveToJWT: true,
+      admin: {
+        description:
+          'Vincula esta cuenta con su ficha en el Claustro para que un docente edite sus propias guías y perfil.',
       },
       access: { create: isAdminField, update: isAdminField },
     },

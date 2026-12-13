@@ -67,19 +67,30 @@ export interface Config {
   };
   blocks: {};
   collections: {
-    pages: Page;
-    posts: Post;
-    partners: Partner;
-    ciclos: Ciclo;
-    proyectos: Proyecto;
+    'programas-reglados': ProgramasReglado;
+    modulos: Modulo;
+    'guias-docentes': GuiasDocente;
+    'cursos-cortos': CursosCorto;
+    'grupos-horarios': GruposHorario;
+    'hitos-calendario': HitosCalendario;
+    personal: Personal;
+    espacios: Espacio;
     tramites: Tramite;
-    areas: Area;
-    categorias: Categoria;
-    blogs: Blog;
-    'cursos-academicos': CursosAcademico;
-    media: Media;
-    documentos: Documento;
+    avisos: Aviso;
+    actualidad: Actualidad;
+    proyectos: Proyecto;
+    partners: Partner;
     candidaturas: Candidatura;
+    'ofertas-bolsa': OfertasBolsa;
+    pages: Page;
+    'capitulos-historia': CapitulosHistoria;
+    publicaciones: Publicacione;
+    documentos: Documento;
+    media: Media;
+    familias: Familia;
+    departamentos: Departamento;
+    'cursos-academicos': CursosAcademico;
+    etiquetas: Etiqueta;
     suscriptores: Suscriptore;
     users: User;
     redirects: Redirect;
@@ -92,28 +103,50 @@ export interface Config {
     'payload-migrations': PayloadMigration;
   };
   collectionsJoins: {
-    ciclos: {
+    'programas-reglados': {
+      modulos: 'modulos';
+      gruposHorarios: 'grupos-horarios';
       proyectos: 'proyectos';
-      posts: 'posts';
     };
-    areas: {
-      ciclos: 'ciclos';
+    modulos: {
+      guiasDocentes: 'guias-docentes';
+    };
+    tramites: {
+      avisosTablon: 'avisos';
+    };
+    partners: {
+      entradasActualidad: 'actualidad';
+    };
+    familias: {
+      programas: 'programas-reglados';
+      departamentos: 'departamentos';
     };
   };
   collectionsSelect: {
-    pages: PagesSelect<false> | PagesSelect<true>;
-    posts: PostsSelect<false> | PostsSelect<true>;
-    partners: PartnersSelect<false> | PartnersSelect<true>;
-    ciclos: CiclosSelect<false> | CiclosSelect<true>;
-    proyectos: ProyectosSelect<false> | ProyectosSelect<true>;
+    'programas-reglados': ProgramasRegladosSelect<false> | ProgramasRegladosSelect<true>;
+    modulos: ModulosSelect<false> | ModulosSelect<true>;
+    'guias-docentes': GuiasDocentesSelect<false> | GuiasDocentesSelect<true>;
+    'cursos-cortos': CursosCortosSelect<false> | CursosCortosSelect<true>;
+    'grupos-horarios': GruposHorariosSelect<false> | GruposHorariosSelect<true>;
+    'hitos-calendario': HitosCalendarioSelect<false> | HitosCalendarioSelect<true>;
+    personal: PersonalSelect<false> | PersonalSelect<true>;
+    espacios: EspaciosSelect<false> | EspaciosSelect<true>;
     tramites: TramitesSelect<false> | TramitesSelect<true>;
-    areas: AreasSelect<false> | AreasSelect<true>;
-    categorias: CategoriasSelect<false> | CategoriasSelect<true>;
-    blogs: BlogsSelect<false> | BlogsSelect<true>;
-    'cursos-academicos': CursosAcademicosSelect<false> | CursosAcademicosSelect<true>;
-    media: MediaSelect<false> | MediaSelect<true>;
-    documentos: DocumentosSelect<false> | DocumentosSelect<true>;
+    avisos: AvisosSelect<false> | AvisosSelect<true>;
+    actualidad: ActualidadSelect<false> | ActualidadSelect<true>;
+    proyectos: ProyectosSelect<false> | ProyectosSelect<true>;
+    partners: PartnersSelect<false> | PartnersSelect<true>;
     candidaturas: CandidaturasSelect<false> | CandidaturasSelect<true>;
+    'ofertas-bolsa': OfertasBolsaSelect<false> | OfertasBolsaSelect<true>;
+    pages: PagesSelect<false> | PagesSelect<true>;
+    'capitulos-historia': CapitulosHistoriaSelect<false> | CapitulosHistoriaSelect<true>;
+    publicaciones: PublicacionesSelect<false> | PublicacionesSelect<true>;
+    documentos: DocumentosSelect<false> | DocumentosSelect<true>;
+    media: MediaSelect<false> | MediaSelect<true>;
+    familias: FamiliasSelect<false> | FamiliasSelect<true>;
+    departamentos: DepartamentosSelect<false> | DepartamentosSelect<true>;
+    'cursos-academicos': CursosAcademicosSelect<false> | CursosAcademicosSelect<true>;
+    etiquetas: EtiquetasSelect<false> | EtiquetasSelect<true>;
     suscriptores: SuscriptoresSelect<false> | SuscriptoresSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
@@ -131,14 +164,18 @@ export interface Config {
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('es' | 'en') | ('es' | 'en')[];
   globals: {
     portada: Portada;
+    escuela: Escuela;
     header: Header;
     footer: Footer;
+    'estructura-horaria': EstructuraHoraria;
     ajustes: Ajuste;
   };
   globalsSelect: {
     portada: PortadaSelect<false> | PortadaSelect<true>;
+    escuela: EscuelaSelect<false> | EscuelaSelect<true>;
     header: HeaderSelect<false> | HeaderSelect<true>;
     footer: FooterSelect<false> | FooterSelect<true>;
+    'estructura-horaria': EstructuraHorariaSelect<false> | EstructuraHorariaSelect<true>;
     ajustes: AjustesSelect<false> | AjustesSelect<true>;
   };
   locale: 'es' | 'en';
@@ -176,173 +213,134 @@ export interface UserAuthOperations {
   };
 }
 /**
+ * Usar siempre el nombre oficial con minúscula inicial tras la primera palabra («Gráfica impresa», «Modelismo y maquetismo»). Ruta canónica: /estudios/{slug}.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "pages".
+ * via the `definition` "programas-reglados".
  */
-export interface Page {
+export interface ProgramasReglado {
   id: number;
-  titulo: string;
+  nombre: string;
   /**
    * Se genera automáticamente desde el título si se deja vacío.
    */
   slug: string;
-  layout?:
-    | (
-        | {
-            titulo: string;
-            subtitulo?: string | null;
-            imagen?: (number | null) | Media;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'hero';
-          }
-        | {
-            contenido?: {
-              root: {
-                type: string;
-                children: {
-                  type: any;
-                  version: number;
-                  [k: string]: unknown;
-                }[];
-                direction: ('ltr' | 'rtl') | null;
-                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-                indent: number;
-                version: number;
-              };
-              [k: string]: unknown;
-            } | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'textoRico';
-          }
-        | {
-            titulo?: string | null;
-            modo?: ('filtro' | 'manual') | null;
-            documentos?: (number | Documento)[] | null;
-            tipo?:
-              | (
-                  | 'institucional'
-                  | 'normativa'
-                  | 'formulario'
-                  | 'horario'
-                  | 'calendario'
-                  | 'plan-estudios'
-                  | 'folleto'
-                  | 'protocolo'
-                )
-              | null;
-            soloCursoVigente?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'listaDocumentos';
-          }
-        | {
-            titulo?: string | null;
-            blog?: (number | null) | Blog;
-            categoria?: (number | null) | Categoria;
-            area?: (number | null) | Area;
-            limite?: number | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'listaPosts';
-          }
-        | {
-            titulo?: string | null;
-            area?: (number | null) | Area;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'listaCiclos';
-          }
-        | {
-            titulo?: string | null;
-            categoria?:
-              ('matricula' | 'becas' | 'evaluacion' | 'titulos-certificados' | 'expediente' | 'acceso') | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'listaTramites';
-          }
-        | {
-            imagenes: (number | Media)[];
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'galeria';
-          }
-        | {
-            items?:
-              | {
-                  pregunta: string;
-                  respuesta?: {
-                    root: {
-                      type: string;
-                      children: {
-                        type: any;
-                        version: number;
-                        [k: string]: unknown;
-                      }[];
-                      direction: ('ltr' | 'rtl') | null;
-                      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-                      indent: number;
-                      version: number;
-                    };
-                    [k: string]: unknown;
-                  } | null;
-                  id?: string | null;
-                }[]
-              | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'acordeon';
-          }
-        | {
-            titulo?: string | null;
-            items?:
-              | {
-                  label: string;
-                  tipo?: ('interno' | 'externo') | null;
-                  referencia?:
-                    | ({
-                        relationTo: 'pages';
-                        value: number | Page;
-                      } | null)
-                    | ({
-                        relationTo: 'posts';
-                        value: number | Post;
-                      } | null)
-                    | ({
-                        relationTo: 'ciclos';
-                        value: number | Ciclo;
-                      } | null)
-                    | ({
-                        relationTo: 'tramites';
-                        value: number | Tramite;
-                      } | null);
-                  url?: string | null;
-                  descripcion?: string | null;
-                  id?: string | null;
-                }[]
-              | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'enlaces';
-          }
-        | {
-            titulo?: string | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'listaPartners';
-          }
-      )[]
-    | null;
-  breadcrumbs?:
+  activoEnOferta?: boolean | null;
+  familia: number | Familia;
+  tipoEstudio: 'cfgs' | 'cfgm' | 'curso-especializacion' | 'eeaass';
+  plan: 'LOE' | 'LOGSE';
+  regimenNormativo?: ('loe' | 'logse-proyecto-propio' | 'logse' | 'eeaass') | null;
+  /**
+   * Ej. Técnico Superior de Artes Plásticas y Diseño en Gráfica Impresa (LOE)
+   */
+  titulacionOficial?: string | null;
+  /**
+   * Ej. «2 cursos, 2.000 horas» o «2 cursos y proyecto final, 1.975 horas»
+   */
+  duracionTexto?: string | null;
+  duracionHoras: number;
+  cursosLectivos?: number | null;
+  /**
+   * 120 en ciclos LOE. Vacío en LOGSE (la fila Créditos se oculta).
+   */
+  ectsTotales?: number | null;
+  codigoTitulo?: string | null;
+  /**
+   * Fotografía marca ambos (1.º tarde, 2.º mañana).
+   */
+  turnos: ('manana' | 'tarde')[];
+  /**
+   * Ej. «Mañana y tarde», «Mañana», «Tarde», «1.º tarde, 2.º mañana»
+   */
+  turnoEtiqueta?: string | null;
+  /**
+   * Ej. Mañana, de 08:15 a 15:15 / Tarde, de 14:15 a 21:15
+   */
+  turnoTexto?: string | null;
+  culminacion: {
+    modalidadProyecto?: ('proyecto-integrado-2o' | 'pfc-tercer-curso') | null;
+    horasProyecto?: number | null;
+    /**
+     * 200 h (LOE) · 75 h o 60 h (LOGSE)
+     */
+    horasFct: number;
+    textoPracticas?: string | null;
+    textoProyecto?: string | null;
+  };
+  fichaFilasExtra?:
     | {
-        doc?: (number | null) | Page;
-        url?: string | null;
-        label?: string | null;
+        etiqueta: string;
+        valor: string;
         id?: string | null;
       }[]
     | null;
-  parent?: (number | null) | Page;
+  imagen?: (number | null) | Media;
+  heroDisplay?: {
+    /**
+     * Ej. «Gráfica»
+     */
+    lineaPrincipal?: string | null;
+    /**
+     * Ej. «impresa»
+     */
+    palabraCraft?: string | null;
+    imagenInline?: (number | null) | Media;
+  };
+  queSeAprende?: string | null;
+  introPlanEstudios?: string | null;
+  resumen?: string | null;
+  descripcion?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  salidasProfesionales?:
+    | {
+        /**
+         * Ej. editorial, identidad, web
+         */
+        clave?: string | null;
+        nombre: string;
+        filtrableEnProyectos?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  decretoBocm?: (number | null) | Documento;
+  folleto?: (number | null) | Documento;
+  guiaAnteproyectoPfc?: (number | null) | Documento;
+  guiaPfc?: (number | null) | Documento;
+  modulos?: {
+    docs?: (number | Modulo)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  gruposHorarios?: {
+    docs?: (number | GruposHorario)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  proyectos?: {
+    docs?: (number | Proyecto)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
   meta?: {
     title?: string | null;
     description?: string | null;
@@ -356,6 +354,95 @@ export interface Page {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Las 5 familias agrupan los 14 ciclos en el menú, la home y /estudios (no generan página independiente). Usar minúscula inicial tras la primera palabra («Artes del libro», «Diseño de moda»).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "familias".
+ */
+export interface Familia {
+  id: number;
+  nombre: string;
+  /**
+   * Se genera automáticamente desde el título si se deja vacío.
+   */
+  slug: string;
+  orden: number;
+  /**
+   * CGA, AAL, DIN, DINT, AAI
+   */
+  codigoOficial?: string | null;
+  tokenColor: 'orange' | 'sky' | 'sand' | 'garnet' | 'mauve';
+  /**
+   * Derivado automáticamente del token de la paleta para evitar colores libres.
+   */
+  color?: string | null;
+  resumen?: string | null;
+  descripcion?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  imagenPortada?: (number | null) | Media;
+  creditoImagenPortada?: string | null;
+  folleto?: (number | null) | Documento;
+  pruebaEspecifica?: {
+    descripcionEjercicios?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+    materialesHabituales?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+    modelosExamen?: (number | Documento)[] | null;
+  };
+  normativaMarco?: (number | Documento)[] | null;
+  programas?: {
+    docs?: (number | ProgramasReglado)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  departamentos?: {
+    docs?: (number | Departamento)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
@@ -365,6 +452,13 @@ export interface Media {
    * Obligatorio por accesibilidad: describe la imagen.
    */
   alt: string;
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
   prefix?: string | null;
   _objectKey?: string | null;
   updatedAt: string;
@@ -413,9 +507,47 @@ export interface Documento {
   id: number;
   titulo: string;
   tipo:
-    'institucional' | 'normativa' | 'formulario' | 'horario' | 'calendario' | 'plan-estudios' | 'folleto' | 'protocolo';
-  curso?: (number | null) | CursosAcademico;
+    | 'institucional-centro'
+    | 'normativa-oficial'
+    | 'impreso-secretaria'
+    | 'guia-docente'
+    | 'guia-pfc'
+    | 'horario'
+    | 'calendario'
+    | 'resolucion-listado'
+    | 'folleto'
+    | 'publicacion';
+  /**
+   * Ej. 02, 03, 10, 11… (para 06 — Impresos)
+   */
+  numeroImpreso?: string | null;
+  /**
+   * Ej. pec, pga, rri, imp-09 → /documentos/vigente/<codigo>
+   */
+  codigoPermanente?: string | null;
+  cursoAcademico?: (number | null) | CursosAcademico;
+  familias?: (number | Familia)[] | null;
+  programas?: (number | ProgramasReglado)[] | null;
   descripcion?: string | null;
+  /**
+   * Resuelve como documento activo cuando comparte código permanente.
+   */
+  esVigente?: boolean | null;
+  /**
+   * Activar para listados provisionales/definitivos o resoluciones con datos nominales (DA 7ª LOPDGDD).
+   */
+  esTablonRgpd?: boolean | null;
+  /**
+   * Llegada esta fecha deja de ser accesible al público general.
+   */
+  caducaPublicacionAt?: string | null;
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
   prefix?: string | null;
   _objectKey?: string | null;
   updatedAt: string;
@@ -437,9 +569,10 @@ export interface Documento {
 export interface CursosAcademico {
   id: number;
   /**
-   * Formato 2026-27
+   * Formato canónico YYYY-YY (p. ej. 2026-27).
    */
   nombre: string;
+  estado: 'en-preparacion' | 'vigente' | 'historico';
   inicio: string;
   fin: string;
   updatedAt: string;
@@ -447,103 +580,64 @@ export interface CursosAcademico {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "blogs".
+ * via the `definition` "departamentos".
  */
-export interface Blog {
+export interface Departamento {
   id: number;
   nombre: string;
   /**
    * Se genera automáticamente desde el título si se deja vacío.
    */
   slug: string;
+  tipo: 'especialidad-artistica' | 'transversal-troncal' | 'coordinacion';
+  familiaVinculada?: (number | null) | Familia;
+  jefaturaDepartamento?: (number | null) | Personal;
+  emailContacto?: string | null;
+  orden?: number | null;
+  ubicacionDespacho?: string | null;
   descripcion?: string | null;
-  /**
-   * Prefijo de URL del blog (p. ej. «international» → /international/2026/11/25/slug). Vacío = /blog/slug.
-   */
-  ruta?: string | null;
-  acerca?: string | null;
-  menu?:
-    | {
-        label: string;
-        url: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Opcional: Internacional y Alumnos no tienen área.
-   */
-  area?: (number | null) | Area;
   updatedAt: string;
   createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "areas".
+ * via the `definition` "personal".
  */
-export interface Area {
+export interface Personal {
   id: number;
+  nombreCompleto?: string | null;
   nombre: string;
+  apellidos: string;
   /**
    * Se genera automáticamente desde el título si se deja vacío.
    */
   slug: string;
+  activo?: boolean | null;
+  cuerpoDocente?: ('profesores-apd' | 'maestros-taller-apd' | 'catedraticos-apd' | 'pas') | null;
   /**
-   * Color hex para el front, p. ej. #E4572E
+   * Ej. Diseño Gráfico, Medios Informáticos, Fotografía…
    */
-  color?: string | null;
-  imagen?: (number | null) | Media;
-  ciclos?: {
-    docs?: (number | Ciclo)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "ciclos".
- */
-export interface Ciclo {
-  id: number;
-  nombre: string;
-  /**
-   * Se genera automáticamente desde el título si se deja vacío.
-   */
-  slug: string;
-  area: number | Area;
-  nivel?: ('superior' | 'medio') | null;
-  duracionHoras?: number | null;
-  titulacion?: string | null;
-  ects?: number | null;
-  cursos?: number | null;
-  /**
-   * Una línea por turno. Ej.: «1º curso turno tarde // 2º curso turno de mañana».
-   */
-  turno?: string | null;
-  practicas?: string | null;
-  resumen?: string | null;
-  imagen?: (number | null) | Media;
-  modulos?:
+  especialidadDocente?: string | null;
+  departamentos?: (number | Departamento)[] | null;
+  cargos?:
     | {
-        nombre: string;
-        curso?: ('1' | '2') | null;
-        horas?: number | null;
-        tipo?: ('semanal' | 'total') | null;
+        cargo:
+          | 'direccion'
+          | 'vicedireccion'
+          | 'jefatura-estudios'
+          | 'jefatura-estudios-adjunta'
+          | 'secretaria-academica'
+          | 'jefatura-departamento'
+          | 'coordinacion-erasmus'
+          | 'coordinacion-fct'
+          | 'coordinacion-tic'
+          | 'coordinacion-igualdad';
+        ordenOrganigrama?: number | null;
         id?: string | null;
       }[]
     | null;
-  planEstudios?: (number | null) | Documento;
-  folleto?: (number | null) | Documento;
-  horarios?:
-    | {
-        curso?: (number | null) | CursosAcademico;
-        grupo?: string | null;
-        documento?: (number | null) | Documento;
-        id?: string | null;
-      }[]
-    | null;
-  descripcion?: {
+  foto?: (number | null) | Media;
+  biografia?: {
     root: {
       type: string;
       children: {
@@ -558,35 +652,257 @@ export interface Ciclo {
     };
     [k: string]: unknown;
   } | null;
-  salidas?:
+  webPortfolio?: string | null;
+  emailInstitucional?: string | null;
+  mostrarEmail?: boolean | null;
+  tutorias?:
     | {
-        texto: string;
+        dia?: string | null;
+        franja?: string | null;
+        despachoModalidad?: string | null;
         id?: string | null;
       }[]
     | null;
-  proyectos?: {
-    docs?: (number | Proyecto)[];
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "modulos".
+ */
+export interface Modulo {
+  id: number;
+  nombre: string;
+  /**
+   * Se genera automáticamente desde el título si se deja vacío.
+   */
+  slug: string;
+  programa: number | ProgramasReglado;
+  departamento?: (number | null) | Departamento;
+  curso: '1' | '2' | 'pfc';
+  codigoOficial?: string | null;
+  horasSemanales?: number | null;
+  horasTotales?: number | null;
+  ects?: number | null;
+  orden?: number | null;
+  caracter?: ('troncal-obligatorio' | 'taller' | 'transversal-fol-empresa' | 'idioma' | 'proyecto' | 'fct') | null;
+  esModuloPrincipalLead?: boolean | null;
+  fueraDeMosaicoSemanal?: boolean | null;
+  descripcionErasmus?: string | null;
+  resultadosAprendizajeOficiales?:
+    | {
+        codigo: string;
+        descripcion: string;
+        id?: string | null;
+      }[]
+    | null;
+  contenidosMinimosBocm?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  guiasDocentes?: {
+    docs?: (number | GuiasDocente)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
-  posts?: {
-    docs?: (number | Post)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
   };
-  meta?: {
-    title?: string | null;
-    description?: string | null;
-    /**
-     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
-     */
-    image?: (number | null) | Media;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "guias-docentes".
+ */
+export interface GuiasDocente {
+  id: number;
+  tituloGuia?: string | null;
+  modulo: number | Modulo;
+  cursoAcademico: number | CursosAcademico;
+  estadoFlujo: 'borrador' | 'en-revision-departamento' | 'devuelta-correccion' | 'validada-jefatura-publicada';
+  programa?: (number | null) | ProgramasReglado;
+  departamento?: (number | null) | Departamento;
+  docentesAsignados?:
+    | {
+        docente: number | Personal;
+        gruposTexto?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  presentacion?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  resumenInglesErasmus?: string | null;
+  unidadesDidacticas?:
+    | {
+        numero: number;
+        titulo: string;
+        temporalizacion?: string | null;
+        contenidosYActividades?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        id?: string | null;
+      }[]
+    | null;
+  metodologia?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  instrumentosOrdinaria?:
+    | {
+        instrumento: string;
+        porcentaje: number;
+        notaMinima?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  condicionesPerdidaContinua?: string | null;
+  evaluacionExtraordinaria?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  materialesYSoftware?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  bibliografia?:
+    | {
+        referencia: string;
+        tipo?: ('basica' | 'complementaria' | 'web') | null;
+        enlaceIsbn?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  pdfOficial?: (number | null) | Documento;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "grupos-horarios".
+ */
+export interface GruposHorario {
+  id: number;
+  etiquetaGrupo?: string | null;
+  cursoAcademico: number | CursosAcademico;
+  programa: number | ProgramasReglado;
+  curso: '1' | '2';
+  letraGrupo: 'A' | 'B' | 'C' | 'Unico';
+  turno: 'manana' | 'tarde';
+  tutor?: (number | null) | Personal;
+  /**
+   * Ej. Aula 2.3
+   */
+  aulaReferencia?: string | null;
+  estadoPublicacion: 'provisional' | 'definitivo';
+  mostrarProfesorPublico?: ('heredar' | 'mostrar' | 'ocultar') | null;
+  celdas?:
+    | {
+        dia: 'L' | 'M' | 'X' | 'J' | 'V';
+        codigoTramo: string;
+        subgrupo?: ('completo' | 'G1' | 'G2') | null;
+        moduloNombre?: string | null;
+        modulo?: (number | null) | Modulo;
+        profesor?: (number | null) | Personal;
+        aula?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  pdfRespaldo?: (number | null) | Documento;
+  /**
+   * Conservado al importar los horarios actuales hasta subir el PDF o completar la rejilla.
+   */
+  enlaceExternoLegacy?: string | null;
+  observaciones?: string | null;
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
   };
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Proyectos de estudiantes mostrados en la ficha de cada ciclo, la home y /proyectos (escaparate provisional hasta que se active archive.artediez.es).
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "proyectos".
  */
@@ -597,18 +913,34 @@ export interface Proyecto {
    * Se genera automáticamente desde el título si se deja vacío.
    */
   slug: string;
-  ciclo: number | Ciclo;
-  curso?: (number | null) | CursosAcademico;
+  tipoProyecto: 'pfc' | 'proyecto-integrado' | 'trabajo-aula' | 'colaboracion-externa';
+  programa: number | ProgramasReglado;
+  cursoAcademico?: (number | null) | CursosAcademico;
   /**
-   * Se toma del ciclo.
+   * Ej. editorial, identidad, multimedia, web, audiovisual…
    */
-  area?: (number | null) | Area;
+  salidaProfesionalClave?: string | null;
+  modulo?: (number | null) | Modulo;
+  /**
+   * Derivada automáticamente del ciclo.
+   */
+  familia?: (number | null) | Familia;
+  origenEnvio?: ('admin' | 'formulario-estudiantes') | null;
+  /**
+   * Ej. «Nory Carolina Contramaestre» o «Estudiantes de 2.º curso»
+   */
+  creditosTexto?: string | null;
+  fotografo?: string | null;
   autores?:
     | {
         nombre: string;
+        portfolioUrl?: string | null;
+        emailInterno?: string | null;
         id?: string | null;
       }[]
     | null;
+  tutores?: (number | Personal)[] | null;
+  resumen?: string | null;
   descripcion?: {
     root: {
       type: string;
@@ -625,31 +957,425 @@ export interface Proyecto {
     [k: string]: unknown;
   } | null;
   imagenPrincipal?: (number | null) | Media;
+  /**
+   * Se autodetecta al subir la foto (3:2 o 2:3).
+   */
+  orientacionImagen?: ('3:2' | '2:3') | null;
   galeria?: (number | Media)[] | null;
   memoria?: (number | null) | Documento;
-  /**
-   * URL de YouTube o Vimeo
-   */
   video?: string | null;
+  etiquetas?: (number | Etiqueta)[] | null;
+  publishedAt?: string | null;
   destacado?: boolean | null;
-  cesionDerechos?: boolean | null;
+  /**
+   * Obligatorio para publicar imágenes o trabajos de estudiantes.
+   */
+  consentimientoRegistrado?: boolean | null;
+  incluyeMenores?: boolean | null;
+  autorizacionFamiliaMenores?: boolean | null;
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+    /**
+     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
+     */
+    image?: (number | null) | Media;
+  };
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "posts".
+ * via the `definition` "etiquetas".
  */
-export interface Post {
+export interface Etiqueta {
+  id: number;
+  nombre: string;
+  /**
+   * Se genera automáticamente desde el título si se deja vacío.
+   */
+  slug: string;
+  grupoEtiqueta: 'disciplina-tecnica' | 'serie-festival' | 'tematica';
+  descripcion?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cursos-cortos".
+ */
+export interface CursosCorto {
   id: number;
   titulo: string;
   /**
    * Se genera automáticamente desde el título si se deja vacío.
    */
   slug: string;
-  extracto?: string | null;
-  imagenDestacada?: (number | null) | Media;
+  modalidadCurso: 'escuela-invierno' | 'escuela-verano' | 'monografico' | 'taller-abierto';
+  cursoAcademico?: (number | null) | CursosAcademico;
+  estadoInscripcion?: ('proximo' | 'abierta' | 'completo' | 'finalizado') | null;
+  fechaInicio?: string | null;
+  fechaFin?: string | null;
+  duracionHoras?: number | null;
+  precioTexto?: string | null;
+  familias?: (number | Familia)[] | null;
+  resumen?: string | null;
+  imagen?: (number | null) | Media;
+  descripcion?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  inscripcionUrl?: string | null;
+  folleto?: (number | null) | Documento;
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+    /**
+     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
+     */
+    image?: (number | null) | Media;
+  };
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "hitos-calendario".
+ */
+export interface HitosCalendario {
+  id: number;
+  titulo: string;
+  cursoAcademico: number | CursosAcademico;
+  categoriaHito:
+    | 'inicio-lectivo'
+    | 'fin-lectivo'
+    | 'festivo-no-lectivo'
+    | 'evaluacion-1a-ordinaria'
+    | 'evaluacion-2a-ordinaria'
+    | 'defensa-pfc'
+    | 'pruebas-acceso'
+    | 'jornada-institucional';
+  alcanceRegimen?: ('todos' | 'solo-loe-2o' | 'solo-logse-pfc' | 'solo-1o' | 'solo-2o') | null;
+  fechaInicio: string;
+  fechaFin?: string | null;
+  ventanaReclamaciones?: {
+    inicio?: string | null;
+    fin?: string | null;
+    notasPlazo?: string | null;
+  };
+  programasEspecificos?: (number | ProgramasReglado)[] | null;
+  descripcion?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "espacios".
+ */
+export interface Espacio {
+  id: number;
+  nombre: string;
+  /**
+   * Se genera automáticamente desde el título si se deja vacío.
+   */
+  slug: string;
+  tipo: 'taller' | 'plato' | 'aula-informatica' | 'biblioteca' | 'salon-exposicion' | 'aula';
+  codigoAula?: string | null;
+  planta?: string | null;
+  familias?: (number | Familia)[] | null;
+  horarioServicio?: string | null;
+  descripcion?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  equipamiento?:
+    | {
+        item: string;
+        id?: string | null;
+      }[]
+    | null;
+  normativaUso?: (number | null) | Documento;
+  galeria?: (number | Media)[] | null;
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * Esqueleto fijo (cabecera con «para quién» + 3 datos clave, cómo presentarlo con asunto copiable y relacionados) y 8 módulos opcionales que se activan al rellenarlos. Ruta: /acceso-y-tramites/{slug}.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tramites".
+ */
+export interface Tramite {
+  id: number;
+  titulo: string;
+  /**
+   * Se genera automáticamente desde el título si se deja vacío.
+   */
+  slug: string;
+  momentoCurso: 'antes-de-entrar' | 'admision' | 'matricula-y-pagos' | 'durante-el-curso' | 'al-terminar';
+  regimenAplicable?: ('todos' | 'solo-loe' | 'solo-logse') | null;
+  orden?: number | null;
+  resumen?: string | null;
+  /**
+   * Ej. «Estudiantes matriculados en la escuela»
+   */
+  paraQuien?: string | null;
+  datosClave?:
+    | {
+        etiqueta: string;
+        valor: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Si se rellena, muestra una nota de advertencia bajo la cabecera (p. ej. consecuencias de anular matrícula en 1.º).
+   */
+  aviso?: string | null;
+  extractoIngles?: string | null;
+  /**
+   * Ej. «1.º y 2.º curso» frente a «Proyecto final (LOGSE)», o las vías de convalidación.
+   */
+  casuisticas?:
+    | {
+        titulo: string;
+        instrucciones?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        impresosCaso?: (number | Documento)[] | null;
+        id?: string | null;
+      }[]
+    | null;
+  plazos?:
+    | {
+        supuesto: string;
+        textoPlazo: string;
+        inicio?: string | null;
+        fin?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  requisitos?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  costes?: {
+    conceptos?:
+      | {
+          concepto: string;
+          importe: string;
+          id?: string | null;
+        }[]
+      | null;
+    formaPago?: string | null;
+    bonificaciones?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+  };
+  impresos?: (number | Documento)[] | null;
+  documentacionPresentar?:
+    | {
+        documentoTexto: string;
+        id?: string | null;
+      }[]
+    | null;
+  comoPresentarlo?: {
+    canalPrincipal?: ('correo' | 'secretaria-presencial' | 'raices' | 'sede-cam' | 'sede-mec') | null;
+    emailDestino?: string | null;
+    /**
+     * Ej. SOL_CONVALIDAR_ESCUELA_APELLIDOS y NOMBRE_CURSO_CICLO
+     */
+    asuntoCorreo?: string | null;
+    /**
+     * Ej. Ir a la Secretaría Virtual de Raíces
+     */
+    canalAlternativoTexto?: string | null;
+    enlaceExterno?: string | null;
+    instrucciones?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+  };
+  quePasaDespues?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Ej. Orden 1125/2022
+   */
+  normativaTexto?: string | null;
+  normativa?: (number | Documento)[] | null;
+  tramitesRelacionados?: (number | Tramite)[] | null;
+  avisosTablon?: {
+    docs?: (number | Aviso)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+    /**
+     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
+     */
+    image?: (number | null) | Media;
+  };
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * Avisos oficiales de gestión (listados, plazos, matrícula, horarios). Ruta propia /tablon y /tablon/{slug}; la marca «Destacado» alimenta el módulo permanente del Tablón.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "avisos".
+ */
+export interface Aviso {
+  id: number;
+  titulo: string;
+  /**
+   * Se genera automáticamente desde el título si se deja vacío.
+   */
+  slug: string;
+  tipo: 'secretaria' | 'jefatura' | 'proyecto-final';
+  cursoDirigido: 'todos' | 'primero' | 'segundo' | 'proyecto-final' | 'egresados';
+  tokenColor?: ('orange' | 'sky' | 'sand' | 'garnet' | 'mauve') | null;
+  todosLosCiclos?: boolean | null;
+  cursoAcademico?: (number | null) | CursosAcademico;
+  tramiteRelacionado?: (number | null) | Tramite;
+  familias?: (number | Familia)[] | null;
+  programas?: (number | ProgramasReglado)[] | null;
+  nota?: string | null;
+  resumen?: string | null;
   contenido?: {
     root: {
       type: string;
@@ -665,29 +1391,134 @@ export interface Post {
     };
     [k: string]: unknown;
   } | null;
-  blog: number | Blog;
-  categorias?: (number | Categoria)[] | null;
-  areas?: (number | Area)[] | null;
-  ciclos?: (number | Ciclo)[] | null;
+  tituloAdjuntos?: string | null;
   adjuntos?: (number | Documento)[] | null;
-  esEvento?: boolean | null;
-  evento?: {
-    inicio?: string | null;
-    fin?: string | null;
-    lugar?: string | null;
-    inscripcionUrl?: string | null;
-  };
-  autor?: (number | null) | User;
-  /**
-   * Opcional. Sustituye al nombre del autor en la web (p. ej. «Jefatura de estudios»).
-   */
-  firma?: string | null;
+  enlacesRelacionados?:
+    | {
+        label: string;
+        url: string;
+        id?: string | null;
+      }[]
+    | null;
+  destacado?: boolean | null;
   publishedAt?: string | null;
   /**
-   * Hex (#B59A01). Fondo de la tarjeta en portada si no hay imagen destacada.
+   * Superada esta fecha, el aviso sale del módulo permanente y de la portada.
    */
-  color?: string | null;
-  enviarNewsletter?: boolean | null;
+  caducaAt?: string | null;
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+    /**
+     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
+     */
+    image?: (number | null) | Media;
+  };
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * Flujo único de Actualidad que sustituye a los 7 blogs y agrupa premios, actividades, exposiciones y noticias (/actualidad y /actualidad/{slug}).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "actualidad".
+ */
+export interface Actualidad {
+  id: number;
+  titulo: string;
+  /**
+   * Se genera automáticamente desde el título si se deja vacío.
+   */
+  slug: string;
+  tipo: 'noticias' | 'actividades' | 'exposiciones' | 'convocatorias-y-premios';
+  /**
+   * Ej. «Premios», «Charla», «Taller», «Jornadas», «Erasmus+»
+   */
+  etiquetaTipo?: string | null;
+  ambito: 'familias' | 'escuela' | 'internacional' | 'antiguos-estudiantes';
+  extracto?: string | null;
+  imagen?: (number | null) | Media;
+  contenido?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  video?: {
+    url?: string | null;
+    /**
+     * Ej. «Foxes Don’t Lie», videoclip para Giorgio Tuma · Elefant Records
+     */
+    pie?: string | null;
+  };
+  enlaceExterno?: {
+    url?: string | null;
+    texto?: string | null;
+  };
+  galeria?: (number | Media)[] | null;
+  adjuntos?: (number | Documento)[] | null;
+  datosActividad?: {
+    fechaInicio?: string | null;
+    fechaFin?: string | null;
+    /**
+     * Ej. 19:00 h · L–V de 10:00 a 20:00 h
+     */
+    horarioTexto?: string | null;
+    /**
+     * Ej. Salón de actos · Av. Ciudad de Barcelona, 25 / Medialab-Prado
+     */
+    lugar?: string | null;
+    espacioEscuela?: (number | null) | Espacio;
+  };
+  datosPremioConvocatoria?: {
+    /**
+     * Ej. Premios APIM, ADG Laus, Premios Extraordinarios CAM…
+     */
+    certamen?: string | null;
+    anio?: number | null;
+    fechaLimite?: string | null;
+    premiados?:
+      | {
+          nombre: string;
+          perfil?: ('estudiante' | 'antiguo-estudiante' | 'profesorado' | 'centro') | null;
+          id?: string | null;
+        }[]
+      | null;
+    proyectoVinculado?: (number | null) | Proyecto;
+  };
+  familias?: (number | Familia)[] | null;
+  programas?: (number | ProgramasReglado)[] | null;
+  partnerRelacionado?: (number | null) | Partner;
+  cursoAcademico?: (number | null) | CursosAcademico;
+  tokenColor?: ('orange' | 'sky' | 'sand' | 'garnet' | 'mauve') | null;
+  etiquetas?: (number | Etiqueta)[] | null;
+  destacadoPortada?: boolean | null;
+  publishedAt?: string | null;
+  firma?: string | null;
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
   meta?: {
     title?: string | null;
     description?: string | null;
@@ -702,15 +1533,473 @@ export interface Post {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "categorias".
+ * via the `definition` "partners".
  */
-export interface Categoria {
+export interface Partner {
   id: number;
   nombre: string;
   /**
    * Se genera automáticamente desde el título si se deja vacío.
    */
   slug: string;
+  pais: string;
+  ciudad?: string | null;
+  codigoErasmus?: string | null;
+  web?: string | null;
+  requisitosIdioma?: string | null;
+  familias?: (number | Familia)[] | null;
+  programasCompatibles?: (number | ProgramasReglado)[] | null;
+  logo?: (number | null) | Media;
+  factSheet?: (number | null) | Documento;
+  activo?: boolean | null;
+  entradasActualidad?: {
+    docs?: (number | Actualidad)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "candidaturas".
+ */
+export interface Candidatura {
+  id: number;
+  nombre: string;
+  email: string;
+  telefono?: string | null;
+  programa?: (number | null) | ProgramasReglado;
+  situacion?: ('alumno-2o' | 'alumno-pfc' | 'titulado') | null;
+  portfolioUrl?: string | null;
+  promocionAnio?: number | null;
+  mensaje?: string | null;
+  consentimiento: boolean;
+  prefix?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ofertas-bolsa".
+ */
+export interface OfertasBolsa {
+  id: number;
+  tituloPuesto: string;
+  tipoOferta: 'convenio-fct' | 'empleo' | 'extracurricular';
+  empresa: string;
+  webEmpresa?: string | null;
+  cif?: string | null;
+  contactoNombre: string;
+  contactoEmail: string;
+  contactoTelefono?: string | null;
+  programasBuscados?: (number | ProgramasReglado)[] | null;
+  descripcion: string;
+  consentimiento: boolean;
+  estadoModeracion?: ('pendiente' | 'difundida' | 'cerrada' | 'descartada') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Páginas institucionales con bloques limitados (Estudiantes, Internacional, subpáginas de Escuela, Empresas y páginas legales).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages".
+ */
+export interface Page {
+  id: number;
+  titulo: string;
+  /**
+   * Se genera automáticamente desde el título si se deja vacío.
+   */
+  slug: string;
+  seccionMenu?: ('escuela' | 'estudiantes' | 'internacional' | 'empresas' | 'legal' | 'otra') | null;
+  entradilla?: string | null;
+  layout?:
+    | (
+        | {
+            titulo: string;
+            subtitulo?: string | null;
+            imagen?: (number | null) | Media;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
+          }
+        | {
+            contenido?: {
+              root: {
+                type: string;
+                children: {
+                  type: any;
+                  version: number;
+                  [k: string]: unknown;
+                }[];
+                direction: ('ltr' | 'rtl') | null;
+                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+                indent: number;
+                version: number;
+              };
+              [k: string]: unknown;
+            } | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'textoRico';
+          }
+        | {
+            titulo?: string | null;
+            filas: {
+              etiqueta: string;
+              valor: string;
+              id?: string | null;
+            }[];
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'fichaDatos';
+          }
+        | {
+            titulo?: string | null;
+            modo?: ('filtro' | 'manual') | null;
+            documentos?: (number | Documento)[] | null;
+            tipo?:
+              | (
+                  | 'institucional-centro'
+                  | 'normativa-oficial'
+                  | 'impreso-secretaria'
+                  | 'guia-docente'
+                  | 'guia-pfc'
+                  | 'horario'
+                  | 'calendario'
+                  | 'resolucion-listado'
+                  | 'folleto'
+                  | 'publicacion'
+                )
+              | null;
+            soloVigentes?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'listaDocumentos';
+          }
+        | {
+            titulo?: string | null;
+            fuente?: ('actualidad' | 'avisos') | null;
+            tipoActualidad?: ('noticias' | 'actividades' | 'exposiciones' | 'convocatorias-y-premios') | null;
+            tipoTablon?: ('secretaria' | 'jefatura' | 'proyecto-final') | null;
+            limite?: number | null;
+            familia?: (number | null) | Familia;
+            soloInternacional?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'listaActualidad';
+          }
+        | {
+            titulo?: string | null;
+            familia?: (number | null) | Familia;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'listaProgramas';
+          }
+        | {
+            titulo?: string | null;
+            momentoCurso?:
+              ('antes-de-entrar' | 'admision' | 'matricula-y-pagos' | 'durante-el-curso' | 'al-terminar') | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'listaTramites';
+          }
+        | {
+            imagenes: (number | Media)[];
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'galeria';
+          }
+        | {
+            items?:
+              | {
+                  pregunta: string;
+                  respuesta?: {
+                    root: {
+                      type: string;
+                      children: {
+                        type: any;
+                        version: number;
+                        [k: string]: unknown;
+                      }[];
+                      direction: ('ltr' | 'rtl') | null;
+                      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+                      indent: number;
+                      version: number;
+                    };
+                    [k: string]: unknown;
+                  } | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'acordeon';
+          }
+        | {
+            titulo?: string | null;
+            items?:
+              | {
+                  label: string;
+                  tipo?: ('interno' | 'externo') | null;
+                  referencia?:
+                    | ({
+                        relationTo: 'pages';
+                        value: number | Page;
+                      } | null)
+                    | ({
+                        relationTo: 'programas-reglados';
+                        value: number | ProgramasReglado;
+                      } | null)
+                    | ({
+                        relationTo: 'tramites';
+                        value: number | Tramite;
+                      } | null)
+                    | ({
+                        relationTo: 'avisos';
+                        value: number | Aviso;
+                      } | null)
+                    | ({
+                        relationTo: 'actualidad';
+                        value: number | Actualidad;
+                      } | null)
+                    | ({
+                        relationTo: 'proyectos';
+                        value: number | Proyecto;
+                      } | null)
+                    | ({
+                        relationTo: 'espacios';
+                        value: number | Espacio;
+                      } | null)
+                    | ({
+                        relationTo: 'cursos-cortos';
+                        value: number | CursosCorto;
+                      } | null);
+                  url?: string | null;
+                  descripcion?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'enlaces';
+          }
+        | {
+            titulo?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'listaPartners';
+          }
+      )[]
+    | null;
+  bloqueCierre?: {
+    variante?: ('acceso' | 'secretaria' | 'tramites' | 'contacto' | 'oculto') | null;
+    tituloPersonalizado?: string | null;
+    textoPersonalizado?: string | null;
+    enlaces?:
+      | {
+          label: string;
+          tipo?: ('interno' | 'externo') | null;
+          referencia?:
+            | ({
+                relationTo: 'pages';
+                value: number | Page;
+              } | null)
+            | ({
+                relationTo: 'programas-reglados';
+                value: number | ProgramasReglado;
+              } | null)
+            | ({
+                relationTo: 'tramites';
+                value: number | Tramite;
+              } | null)
+            | ({
+                relationTo: 'avisos';
+                value: number | Aviso;
+              } | null)
+            | ({
+                relationTo: 'actualidad';
+                value: number | Actualidad;
+              } | null)
+            | ({
+                relationTo: 'proyectos';
+                value: number | Proyecto;
+              } | null)
+            | ({
+                relationTo: 'espacios';
+                value: number | Espacio;
+              } | null)
+            | ({
+                relationTo: 'cursos-cortos';
+                value: number | CursosCorto;
+              } | null);
+          url?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  breadcrumbs?:
+    | {
+        doc?: (number | null) | Page;
+        url?: string | null;
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
+  parent?: (number | null) | Page;
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+    /**
+     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
+     */
+    image?: (number | null) | Media;
+  };
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * Los 9 capítulos que componen la lectura continua con scroll de la página narrativa /escuela (1871, 1886, 1907, 1919, 1931, Posguerra, 1970, 1984 y Hoy). No generan URL suelta.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "capitulos-historia".
+ */
+export interface CapitulosHistoria {
+  id: number;
+  orden: number;
+  /**
+   * Ej. 1871, 1907, Posguerra, Hoy
+   */
+  anioEtiqueta: string;
+  /**
+   * Ej. Capítulo 3 · La creación de la escuela
+   */
+  capituloEtiqueta?: string | null;
+  titulo: string;
+  /**
+   * Se genera automáticamente desde el título si se deja vacío.
+   */
+  slug: string;
+  placaCalle: 'Calle del Pacífico, 25' | 'Av. de la Ciudad de Barcelona, 25';
+  tokenColorEpoca?: ('paper' | 'tint' | 'sand' | 'sky' | 'garnet' | 'mauve' | 'orange') | null;
+  /**
+   * Ej. OFICIO, enseñan
+   */
+  palabraRedaction?: string | null;
+  periodo?: string | null;
+  imagenDestacada?: (number | null) | Media;
+  /**
+   * Ej. Archivo · La Ilustración de Madrid, 1872
+   */
+  pieImagen?: string | null;
+  resumen?: string | null;
+  contenido?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "publicaciones".
+ */
+export interface Publicacione {
+  id: number;
+  titulo: string;
+  /**
+   * Se genera automáticamente desde el título si se deja vacío.
+   */
+  slug: string;
+  coleccionEditorial: 'paperback' | 'grapadiez' | 'catalogo' | 'monografia';
+  numeroEdicion?: string | null;
+  fechaPublicacion?: string | null;
+  issnIsbn?: string | null;
+  urlExterna?: string | null;
+  portada?: (number | null) | Media;
+  documentoPdf?: (number | null) | Documento;
+  sumario?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  origenMigracion?: {
+    sourceKey?: string | null;
+    wpSite?: string | null;
+    wpId?: number | null;
+    wpOriginalUrl?: string | null;
+    reglaAplicada?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "suscriptores".
+ */
+export interface Suscriptore {
+  id: number;
+  email: string;
+  nombre?: string | null;
+  consentimiento: boolean;
+  estado?: ('pendiente' | 'confirmado' | 'baja') | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -721,11 +2010,19 @@ export interface Categoria {
 export interface User {
   id: number;
   nombre?: string | null;
-  roles: ('admin' | 'secretaria' | 'editor' | 'area' | 'alumno' | 'integracion')[];
+  roles: ('admin' | 'jefatura' | 'secretaria' | 'editor' | 'jefe-departamento' | 'docente' | 'integracion')[];
   /**
-   * Áreas que puede editar un usuario con rol "area".
+   * Departamentos sobre los que opera una Jefatura de Departamento.
    */
-  areas?: (number | Area)[] | null;
+  departamentos?: (number | Departamento)[] | null;
+  /**
+   * Derivado automáticamente de los departamentos asignados.
+   */
+  familias?: (number | Familia)[] | null;
+  /**
+   * Vincula esta cuenta con su ficha en el Claustro para que un docente edite sus propias guías y perfil.
+   */
+  perfilPersonal?: (number | null) | Personal;
   updatedAt: string;
   createdAt: string;
   enableAPIKey?: boolean | null;
@@ -752,131 +2049,6 @@ export interface User {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "tramites".
- */
-export interface Tramite {
-  id: number;
-  titulo: string;
-  /**
-   * Se genera automáticamente desde el título si se deja vacío.
-   */
-  slug: string;
-  categoria: 'matricula' | 'becas' | 'evaluacion' | 'titulos-certificados' | 'expediente' | 'acceso';
-  orden?: number | null;
-  resumen?: string | null;
-  destinatarios?: string | null;
-  plazos?:
-    | {
-        descripcion: string;
-        inicio: string;
-        fin: string;
-        id?: string | null;
-      }[]
-    | null;
-  requisitos?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  procedimiento?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  formularios?: (number | Documento)[] | null;
-  /**
-   * Raíces, sede electrónica…
-   */
-  enlaceExterno?: string | null;
-  meta?: {
-    title?: string | null;
-    description?: string | null;
-    /**
-     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
-     */
-    image?: (number | null) | Media;
-  };
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "partners".
- */
-export interface Partner {
-  id: number;
-  nombre: string;
-  pais: string;
-  ciudad?: string | null;
-  codigoErasmus?: string | null;
-  web?: string | null;
-  areas?: (number | Area)[] | null;
-  logo?: (number | null) | Media;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "candidaturas".
- */
-export interface Candidatura {
-  id: number;
-  nombre: string;
-  email: string;
-  telefono?: string | null;
-  ciclo?: (number | null) | Ciclo;
-  mensaje?: string | null;
-  consentimiento: boolean;
-  prefix?: string | null;
-  _objectKey?: string | null;
-  updatedAt: string;
-  createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "suscriptores".
- */
-export interface Suscriptore {
-  id: number;
-  email: string;
-  nombre?: string | null;
-  consentimiento: boolean;
-  estado?: ('pendiente' | 'confirmado' | 'baja') | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
  */
 export interface Redirect {
@@ -890,16 +2062,36 @@ export interface Redirect {
           value: number | Page;
         } | null)
       | ({
-          relationTo: 'posts';
-          value: number | Post;
+          relationTo: 'programas-reglados';
+          value: number | ProgramasReglado;
         } | null)
       | ({
-          relationTo: 'ciclos';
-          value: number | Ciclo;
+          relationTo: 'cursos-cortos';
+          value: number | CursosCorto;
         } | null)
       | ({
           relationTo: 'tramites';
           value: number | Tramite;
+        } | null)
+      | ({
+          relationTo: 'avisos';
+          value: number | Aviso;
+        } | null)
+      | ({
+          relationTo: 'actualidad';
+          value: number | Actualidad;
+        } | null)
+      | ({
+          relationTo: 'publicaciones';
+          value: number | Publicacione;
+        } | null)
+      | ({
+          relationTo: 'proyectos';
+          value: number | Proyecto;
+        } | null)
+      | ({
+          relationTo: 'espacios';
+          value: number | Espacio;
         } | null);
     url?: string | null;
   };
@@ -1192,56 +2384,100 @@ export interface PayloadLockedDocument {
   id: number;
   document?:
     | ({
-        relationTo: 'pages';
-        value: number | Page;
+        relationTo: 'programas-reglados';
+        value: number | ProgramasReglado;
       } | null)
     | ({
-        relationTo: 'posts';
-        value: number | Post;
+        relationTo: 'modulos';
+        value: number | Modulo;
       } | null)
     | ({
-        relationTo: 'partners';
-        value: number | Partner;
+        relationTo: 'guias-docentes';
+        value: number | GuiasDocente;
       } | null)
     | ({
-        relationTo: 'ciclos';
-        value: number | Ciclo;
+        relationTo: 'cursos-cortos';
+        value: number | CursosCorto;
       } | null)
     | ({
-        relationTo: 'proyectos';
-        value: number | Proyecto;
+        relationTo: 'grupos-horarios';
+        value: number | GruposHorario;
+      } | null)
+    | ({
+        relationTo: 'hitos-calendario';
+        value: number | HitosCalendario;
+      } | null)
+    | ({
+        relationTo: 'personal';
+        value: number | Personal;
+      } | null)
+    | ({
+        relationTo: 'espacios';
+        value: number | Espacio;
       } | null)
     | ({
         relationTo: 'tramites';
         value: number | Tramite;
       } | null)
     | ({
-        relationTo: 'areas';
-        value: number | Area;
+        relationTo: 'avisos';
+        value: number | Aviso;
       } | null)
     | ({
-        relationTo: 'categorias';
-        value: number | Categoria;
+        relationTo: 'actualidad';
+        value: number | Actualidad;
       } | null)
     | ({
-        relationTo: 'blogs';
-        value: number | Blog;
+        relationTo: 'proyectos';
+        value: number | Proyecto;
       } | null)
     | ({
-        relationTo: 'cursos-academicos';
-        value: number | CursosAcademico;
+        relationTo: 'partners';
+        value: number | Partner;
       } | null)
     | ({
-        relationTo: 'media';
-        value: number | Media;
+        relationTo: 'candidaturas';
+        value: number | Candidatura;
+      } | null)
+    | ({
+        relationTo: 'ofertas-bolsa';
+        value: number | OfertasBolsa;
+      } | null)
+    | ({
+        relationTo: 'pages';
+        value: number | Page;
+      } | null)
+    | ({
+        relationTo: 'capitulos-historia';
+        value: number | CapitulosHistoria;
+      } | null)
+    | ({
+        relationTo: 'publicaciones';
+        value: number | Publicacione;
       } | null)
     | ({
         relationTo: 'documentos';
         value: number | Documento;
       } | null)
     | ({
-        relationTo: 'candidaturas';
-        value: number | Candidatura;
+        relationTo: 'media';
+        value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'familias';
+        value: number | Familia;
+      } | null)
+    | ({
+        relationTo: 'departamentos';
+        value: number | Departamento;
+      } | null)
+    | ({
+        relationTo: 'cursos-academicos';
+        value: number | CursosAcademico;
+      } | null)
+    | ({
+        relationTo: 'etiquetas';
+        value: number | Etiqueta;
       } | null)
     | ({
         relationTo: 'suscriptores';
@@ -1307,11 +2543,737 @@ export interface PayloadMigration {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "programas-reglados_select".
+ */
+export interface ProgramasRegladosSelect<T extends boolean = true> {
+  nombre?: T;
+  slug?: T;
+  activoEnOferta?: T;
+  familia?: T;
+  tipoEstudio?: T;
+  plan?: T;
+  regimenNormativo?: T;
+  titulacionOficial?: T;
+  duracionTexto?: T;
+  duracionHoras?: T;
+  cursosLectivos?: T;
+  ectsTotales?: T;
+  codigoTitulo?: T;
+  turnos?: T;
+  turnoEtiqueta?: T;
+  turnoTexto?: T;
+  culminacion?:
+    | T
+    | {
+        modalidadProyecto?: T;
+        horasProyecto?: T;
+        horasFct?: T;
+        textoPracticas?: T;
+        textoProyecto?: T;
+      };
+  fichaFilasExtra?:
+    | T
+    | {
+        etiqueta?: T;
+        valor?: T;
+        id?: T;
+      };
+  imagen?: T;
+  heroDisplay?:
+    | T
+    | {
+        lineaPrincipal?: T;
+        palabraCraft?: T;
+        imagenInline?: T;
+      };
+  queSeAprende?: T;
+  introPlanEstudios?: T;
+  resumen?: T;
+  descripcion?: T;
+  salidasProfesionales?:
+    | T
+    | {
+        clave?: T;
+        nombre?: T;
+        filtrableEnProyectos?: T;
+        id?: T;
+      };
+  decretoBocm?: T;
+  folleto?: T;
+  guiaAnteproyectoPfc?: T;
+  guiaPfc?: T;
+  modulos?: T;
+  gruposHorarios?: T;
+  proyectos?: T;
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
+      };
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        image?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "modulos_select".
+ */
+export interface ModulosSelect<T extends boolean = true> {
+  nombre?: T;
+  slug?: T;
+  programa?: T;
+  departamento?: T;
+  curso?: T;
+  codigoOficial?: T;
+  horasSemanales?: T;
+  horasTotales?: T;
+  ects?: T;
+  orden?: T;
+  caracter?: T;
+  esModuloPrincipalLead?: T;
+  fueraDeMosaicoSemanal?: T;
+  descripcionErasmus?: T;
+  resultadosAprendizajeOficiales?:
+    | T
+    | {
+        codigo?: T;
+        descripcion?: T;
+        id?: T;
+      };
+  contenidosMinimosBocm?: T;
+  guiasDocentes?: T;
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "guias-docentes_select".
+ */
+export interface GuiasDocentesSelect<T extends boolean = true> {
+  tituloGuia?: T;
+  modulo?: T;
+  cursoAcademico?: T;
+  estadoFlujo?: T;
+  programa?: T;
+  departamento?: T;
+  docentesAsignados?:
+    | T
+    | {
+        docente?: T;
+        gruposTexto?: T;
+        id?: T;
+      };
+  presentacion?: T;
+  resumenInglesErasmus?: T;
+  unidadesDidacticas?:
+    | T
+    | {
+        numero?: T;
+        titulo?: T;
+        temporalizacion?: T;
+        contenidosYActividades?: T;
+        id?: T;
+      };
+  metodologia?: T;
+  instrumentosOrdinaria?:
+    | T
+    | {
+        instrumento?: T;
+        porcentaje?: T;
+        notaMinima?: T;
+        id?: T;
+      };
+  condicionesPerdidaContinua?: T;
+  evaluacionExtraordinaria?: T;
+  materialesYSoftware?: T;
+  bibliografia?:
+    | T
+    | {
+        referencia?: T;
+        tipo?: T;
+        enlaceIsbn?: T;
+        id?: T;
+      };
+  pdfOficial?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cursos-cortos_select".
+ */
+export interface CursosCortosSelect<T extends boolean = true> {
+  titulo?: T;
+  slug?: T;
+  modalidadCurso?: T;
+  cursoAcademico?: T;
+  estadoInscripcion?: T;
+  fechaInicio?: T;
+  fechaFin?: T;
+  duracionHoras?: T;
+  precioTexto?: T;
+  familias?: T;
+  resumen?: T;
+  imagen?: T;
+  descripcion?: T;
+  inscripcionUrl?: T;
+  folleto?: T;
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
+      };
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        image?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "grupos-horarios_select".
+ */
+export interface GruposHorariosSelect<T extends boolean = true> {
+  etiquetaGrupo?: T;
+  cursoAcademico?: T;
+  programa?: T;
+  curso?: T;
+  letraGrupo?: T;
+  turno?: T;
+  tutor?: T;
+  aulaReferencia?: T;
+  estadoPublicacion?: T;
+  mostrarProfesorPublico?: T;
+  celdas?:
+    | T
+    | {
+        dia?: T;
+        codigoTramo?: T;
+        subgrupo?: T;
+        moduloNombre?: T;
+        modulo?: T;
+        profesor?: T;
+        aula?: T;
+        id?: T;
+      };
+  pdfRespaldo?: T;
+  enlaceExternoLegacy?: T;
+  observaciones?: T;
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "hitos-calendario_select".
+ */
+export interface HitosCalendarioSelect<T extends boolean = true> {
+  titulo?: T;
+  cursoAcademico?: T;
+  categoriaHito?: T;
+  alcanceRegimen?: T;
+  fechaInicio?: T;
+  fechaFin?: T;
+  ventanaReclamaciones?:
+    | T
+    | {
+        inicio?: T;
+        fin?: T;
+        notasPlazo?: T;
+      };
+  programasEspecificos?: T;
+  descripcion?: T;
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "personal_select".
+ */
+export interface PersonalSelect<T extends boolean = true> {
+  nombreCompleto?: T;
+  nombre?: T;
+  apellidos?: T;
+  slug?: T;
+  activo?: T;
+  cuerpoDocente?: T;
+  especialidadDocente?: T;
+  departamentos?: T;
+  cargos?:
+    | T
+    | {
+        cargo?: T;
+        ordenOrganigrama?: T;
+        id?: T;
+      };
+  foto?: T;
+  biografia?: T;
+  webPortfolio?: T;
+  emailInstitucional?: T;
+  mostrarEmail?: T;
+  tutorias?:
+    | T
+    | {
+        dia?: T;
+        franja?: T;
+        despachoModalidad?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "espacios_select".
+ */
+export interface EspaciosSelect<T extends boolean = true> {
+  nombre?: T;
+  slug?: T;
+  tipo?: T;
+  codigoAula?: T;
+  planta?: T;
+  familias?: T;
+  horarioServicio?: T;
+  descripcion?: T;
+  equipamiento?:
+    | T
+    | {
+        item?: T;
+        id?: T;
+      };
+  normativaUso?: T;
+  galeria?: T;
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tramites_select".
+ */
+export interface TramitesSelect<T extends boolean = true> {
+  titulo?: T;
+  slug?: T;
+  momentoCurso?: T;
+  regimenAplicable?: T;
+  orden?: T;
+  resumen?: T;
+  paraQuien?: T;
+  datosClave?:
+    | T
+    | {
+        etiqueta?: T;
+        valor?: T;
+        id?: T;
+      };
+  aviso?: T;
+  extractoIngles?: T;
+  casuisticas?:
+    | T
+    | {
+        titulo?: T;
+        instrucciones?: T;
+        impresosCaso?: T;
+        id?: T;
+      };
+  plazos?:
+    | T
+    | {
+        supuesto?: T;
+        textoPlazo?: T;
+        inicio?: T;
+        fin?: T;
+        id?: T;
+      };
+  requisitos?: T;
+  costes?:
+    | T
+    | {
+        conceptos?:
+          | T
+          | {
+              concepto?: T;
+              importe?: T;
+              id?: T;
+            };
+        formaPago?: T;
+        bonificaciones?: T;
+      };
+  impresos?: T;
+  documentacionPresentar?:
+    | T
+    | {
+        documentoTexto?: T;
+        id?: T;
+      };
+  comoPresentarlo?:
+    | T
+    | {
+        canalPrincipal?: T;
+        emailDestino?: T;
+        asuntoCorreo?: T;
+        canalAlternativoTexto?: T;
+        enlaceExterno?: T;
+        instrucciones?: T;
+      };
+  quePasaDespues?: T;
+  normativaTexto?: T;
+  normativa?: T;
+  tramitesRelacionados?: T;
+  avisosTablon?: T;
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
+      };
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        image?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "avisos_select".
+ */
+export interface AvisosSelect<T extends boolean = true> {
+  titulo?: T;
+  slug?: T;
+  tipo?: T;
+  cursoDirigido?: T;
+  tokenColor?: T;
+  todosLosCiclos?: T;
+  cursoAcademico?: T;
+  tramiteRelacionado?: T;
+  familias?: T;
+  programas?: T;
+  nota?: T;
+  resumen?: T;
+  contenido?: T;
+  tituloAdjuntos?: T;
+  adjuntos?: T;
+  enlacesRelacionados?:
+    | T
+    | {
+        label?: T;
+        url?: T;
+        id?: T;
+      };
+  destacado?: T;
+  publishedAt?: T;
+  caducaAt?: T;
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
+      };
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        image?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "actualidad_select".
+ */
+export interface ActualidadSelect<T extends boolean = true> {
+  titulo?: T;
+  slug?: T;
+  tipo?: T;
+  etiquetaTipo?: T;
+  ambito?: T;
+  extracto?: T;
+  imagen?: T;
+  contenido?: T;
+  video?:
+    | T
+    | {
+        url?: T;
+        pie?: T;
+      };
+  enlaceExterno?:
+    | T
+    | {
+        url?: T;
+        texto?: T;
+      };
+  galeria?: T;
+  adjuntos?: T;
+  datosActividad?:
+    | T
+    | {
+        fechaInicio?: T;
+        fechaFin?: T;
+        horarioTexto?: T;
+        lugar?: T;
+        espacioEscuela?: T;
+      };
+  datosPremioConvocatoria?:
+    | T
+    | {
+        certamen?: T;
+        anio?: T;
+        fechaLimite?: T;
+        premiados?:
+          | T
+          | {
+              nombre?: T;
+              perfil?: T;
+              id?: T;
+            };
+        proyectoVinculado?: T;
+      };
+  familias?: T;
+  programas?: T;
+  partnerRelacionado?: T;
+  cursoAcademico?: T;
+  tokenColor?: T;
+  etiquetas?: T;
+  destacadoPortada?: T;
+  publishedAt?: T;
+  firma?: T;
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
+      };
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        image?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "proyectos_select".
+ */
+export interface ProyectosSelect<T extends boolean = true> {
+  titulo?: T;
+  slug?: T;
+  tipoProyecto?: T;
+  programa?: T;
+  cursoAcademico?: T;
+  salidaProfesionalClave?: T;
+  modulo?: T;
+  familia?: T;
+  origenEnvio?: T;
+  creditosTexto?: T;
+  fotografo?: T;
+  autores?:
+    | T
+    | {
+        nombre?: T;
+        portfolioUrl?: T;
+        emailInterno?: T;
+        id?: T;
+      };
+  tutores?: T;
+  resumen?: T;
+  descripcion?: T;
+  imagenPrincipal?: T;
+  orientacionImagen?: T;
+  galeria?: T;
+  memoria?: T;
+  video?: T;
+  etiquetas?: T;
+  publishedAt?: T;
+  destacado?: T;
+  consentimientoRegistrado?: T;
+  incluyeMenores?: T;
+  autorizacionFamiliaMenores?: T;
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
+      };
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        image?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "partners_select".
+ */
+export interface PartnersSelect<T extends boolean = true> {
+  nombre?: T;
+  slug?: T;
+  pais?: T;
+  ciudad?: T;
+  codigoErasmus?: T;
+  web?: T;
+  requisitosIdioma?: T;
+  familias?: T;
+  programasCompatibles?: T;
+  logo?: T;
+  factSheet?: T;
+  activo?: T;
+  entradasActualidad?: T;
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "candidaturas_select".
+ */
+export interface CandidaturasSelect<T extends boolean = true> {
+  nombre?: T;
+  email?: T;
+  telefono?: T;
+  programa?: T;
+  situacion?: T;
+  portfolioUrl?: T;
+  promocionAnio?: T;
+  mensaje?: T;
+  consentimiento?: T;
+  prefix?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ofertas-bolsa_select".
+ */
+export interface OfertasBolsaSelect<T extends boolean = true> {
+  tituloPuesto?: T;
+  tipoOferta?: T;
+  empresa?: T;
+  webEmpresa?: T;
+  cif?: T;
+  contactoNombre?: T;
+  contactoEmail?: T;
+  contactoTelefono?: T;
+  programasBuscados?: T;
+  descripcion?: T;
+  consentimiento?: T;
+  estadoModeracion?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pages_select".
  */
 export interface PagesSelect<T extends boolean = true> {
   titulo?: T;
   slug?: T;
+  seccionMenu?: T;
+  entradilla?: T;
   layout?:
     | T
     | {
@@ -1331,6 +3293,20 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        fichaDatos?:
+          | T
+          | {
+              titulo?: T;
+              filas?:
+                | T
+                | {
+                    etiqueta?: T;
+                    valor?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
         listaDocumentos?:
           | T
           | {
@@ -1338,26 +3314,28 @@ export interface PagesSelect<T extends boolean = true> {
               modo?: T;
               documentos?: T;
               tipo?: T;
-              soloCursoVigente?: T;
+              soloVigentes?: T;
               id?: T;
               blockName?: T;
             };
-        listaPosts?:
+        listaActualidad?:
           | T
           | {
               titulo?: T;
-              blog?: T;
-              categoria?: T;
-              area?: T;
+              fuente?: T;
+              tipoActualidad?: T;
+              tipoTablon?: T;
               limite?: T;
+              familia?: T;
+              soloInternacional?: T;
               id?: T;
               blockName?: T;
             };
-        listaCiclos?:
+        listaProgramas?:
           | T
           | {
               titulo?: T;
-              area?: T;
+              familia?: T;
               id?: T;
               blockName?: T;
             };
@@ -1365,7 +3343,7 @@ export interface PagesSelect<T extends boolean = true> {
           | T
           | {
               titulo?: T;
-              categoria?: T;
+              momentoCurso?: T;
               id?: T;
               blockName?: T;
             };
@@ -1414,6 +3392,22 @@ export interface PagesSelect<T extends boolean = true> {
               blockName?: T;
             };
       };
+  bloqueCierre?:
+    | T
+    | {
+        variante?: T;
+        tituloPersonalizado?: T;
+        textoPersonalizado?: T;
+        enlaces?:
+          | T
+          | {
+              label?: T;
+              tipo?: T;
+              referencia?: T;
+              url?: T;
+              id?: T;
+            };
+      };
   breadcrumbs?:
     | T
     | {
@@ -1421,6 +3415,15 @@ export interface PagesSelect<T extends boolean = true> {
         url?: T;
         label?: T;
         id?: T;
+      };
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
       };
   parent?: T;
   meta?:
@@ -1436,171 +3439,30 @@ export interface PagesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "posts_select".
+ * via the `definition` "capitulos-historia_select".
  */
-export interface PostsSelect<T extends boolean = true> {
-  titulo?: T;
-  slug?: T;
-  extracto?: T;
-  imagenDestacada?: T;
-  contenido?: T;
-  blog?: T;
-  categorias?: T;
-  areas?: T;
-  ciclos?: T;
-  adjuntos?: T;
-  esEvento?: T;
-  evento?:
-    | T
-    | {
-        inicio?: T;
-        fin?: T;
-        lugar?: T;
-        inscripcionUrl?: T;
-      };
-  autor?: T;
-  firma?: T;
-  publishedAt?: T;
-  color?: T;
-  enviarNewsletter?: T;
-  meta?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-        image?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "partners_select".
- */
-export interface PartnersSelect<T extends boolean = true> {
-  nombre?: T;
-  pais?: T;
-  ciudad?: T;
-  codigoErasmus?: T;
-  web?: T;
-  areas?: T;
-  logo?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "ciclos_select".
- */
-export interface CiclosSelect<T extends boolean = true> {
-  nombre?: T;
-  slug?: T;
-  area?: T;
-  nivel?: T;
-  duracionHoras?: T;
-  titulacion?: T;
-  ects?: T;
-  cursos?: T;
-  turno?: T;
-  practicas?: T;
-  resumen?: T;
-  imagen?: T;
-  modulos?:
-    | T
-    | {
-        nombre?: T;
-        curso?: T;
-        horas?: T;
-        tipo?: T;
-        id?: T;
-      };
-  planEstudios?: T;
-  folleto?: T;
-  horarios?:
-    | T
-    | {
-        curso?: T;
-        grupo?: T;
-        documento?: T;
-        id?: T;
-      };
-  descripcion?: T;
-  salidas?:
-    | T
-    | {
-        texto?: T;
-        id?: T;
-      };
-  proyectos?: T;
-  posts?: T;
-  meta?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-        image?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "proyectos_select".
- */
-export interface ProyectosSelect<T extends boolean = true> {
-  titulo?: T;
-  slug?: T;
-  ciclo?: T;
-  curso?: T;
-  area?: T;
-  autores?:
-    | T
-    | {
-        nombre?: T;
-        id?: T;
-      };
-  descripcion?: T;
-  imagenPrincipal?: T;
-  galeria?: T;
-  memoria?: T;
-  video?: T;
-  destacado?: T;
-  cesionDerechos?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "tramites_select".
- */
-export interface TramitesSelect<T extends boolean = true> {
-  titulo?: T;
-  slug?: T;
-  categoria?: T;
+export interface CapitulosHistoriaSelect<T extends boolean = true> {
   orden?: T;
+  anioEtiqueta?: T;
+  capituloEtiqueta?: T;
+  titulo?: T;
+  slug?: T;
+  placaCalle?: T;
+  tokenColorEpoca?: T;
+  palabraRedaction?: T;
+  periodo?: T;
+  imagenDestacada?: T;
+  pieImagen?: T;
   resumen?: T;
-  destinatarios?: T;
-  plazos?:
+  contenido?: T;
+  origenMigracion?:
     | T
     | {
-        descripcion?: T;
-        inicio?: T;
-        fin?: T;
-        id?: T;
-      };
-  requisitos?: T;
-  procedimiento?: T;
-  formularios?: T;
-  enlaceExterno?: T;
-  meta?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-        image?: T;
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
       };
   updatedAt?: T;
   createdAt?: T;
@@ -1608,58 +3470,70 @@ export interface TramitesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "areas_select".
+ * via the `definition` "publicaciones_select".
  */
-export interface AreasSelect<T extends boolean = true> {
-  nombre?: T;
+export interface PublicacionesSelect<T extends boolean = true> {
+  titulo?: T;
   slug?: T;
-  color?: T;
-  imagen?: T;
-  ciclos?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "categorias_select".
- */
-export interface CategoriasSelect<T extends boolean = true> {
-  nombre?: T;
-  slug?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "blogs_select".
- */
-export interface BlogsSelect<T extends boolean = true> {
-  nombre?: T;
-  slug?: T;
-  descripcion?: T;
-  ruta?: T;
-  acerca?: T;
-  menu?:
+  coleccionEditorial?: T;
+  numeroEdicion?: T;
+  fechaPublicacion?: T;
+  issnIsbn?: T;
+  urlExterna?: T;
+  portada?: T;
+  documentoPdf?: T;
+  sumario?: T;
+  origenMigracion?:
     | T
     | {
-        label?: T;
-        url?: T;
-        id?: T;
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
       };
-  area?: T;
   updatedAt?: T;
   createdAt?: T;
+  _status?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "cursos-academicos_select".
+ * via the `definition` "documentos_select".
  */
-export interface CursosAcademicosSelect<T extends boolean = true> {
-  nombre?: T;
-  inicio?: T;
-  fin?: T;
+export interface DocumentosSelect<T extends boolean = true> {
+  titulo?: T;
+  tipo?: T;
+  numeroImpreso?: T;
+  codigoPermanente?: T;
+  cursoAcademico?: T;
+  familias?: T;
+  programas?: T;
+  descripcion?: T;
+  esVigente?: T;
+  esTablonRgpd?: T;
+  caducaPublicacionAt?: T;
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
+      };
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1667,6 +3541,15 @@ export interface CursosAcademicosSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  origenMigracion?:
+    | T
+    | {
+        sourceKey?: T;
+        wpSite?: T;
+        wpId?: T;
+        wpOriginalUrl?: T;
+        reglaAplicada?: T;
+      };
   prefix?: T;
   _objectKey?: T;
   updatedAt?: T;
@@ -1717,51 +3600,73 @@ export interface MediaSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "documentos_select".
+ * via the `definition` "familias_select".
  */
-export interface DocumentosSelect<T extends boolean = true> {
-  titulo?: T;
-  tipo?: T;
-  curso?: T;
+export interface FamiliasSelect<T extends boolean = true> {
+  nombre?: T;
+  slug?: T;
+  orden?: T;
+  codigoOficial?: T;
+  tokenColor?: T;
+  color?: T;
+  resumen?: T;
   descripcion?: T;
-  prefix?: T;
-  _objectKey?: T;
+  imagenPortada?: T;
+  creditoImagenPortada?: T;
+  folleto?: T;
+  pruebaEspecifica?:
+    | T
+    | {
+        descripcionEjercicios?: T;
+        materialesHabituales?: T;
+        modelosExamen?: T;
+      };
+  normativaMarco?: T;
+  programas?: T;
+  departamentos?: T;
   updatedAt?: T;
   createdAt?: T;
-  url?: T;
-  thumbnailURL?: T;
-  filename?: T;
-  mimeType?: T;
-  filesize?: T;
-  width?: T;
-  height?: T;
-  focalX?: T;
-  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "candidaturas_select".
+ * via the `definition` "departamentos_select".
  */
-export interface CandidaturasSelect<T extends boolean = true> {
+export interface DepartamentosSelect<T extends boolean = true> {
   nombre?: T;
-  email?: T;
-  telefono?: T;
-  ciclo?: T;
-  mensaje?: T;
-  consentimiento?: T;
-  prefix?: T;
-  _objectKey?: T;
+  slug?: T;
+  tipo?: T;
+  familiaVinculada?: T;
+  jefaturaDepartamento?: T;
+  emailContacto?: T;
+  orden?: T;
+  ubicacionDespacho?: T;
+  descripcion?: T;
   updatedAt?: T;
   createdAt?: T;
-  url?: T;
-  thumbnailURL?: T;
-  filename?: T;
-  mimeType?: T;
-  filesize?: T;
-  width?: T;
-  height?: T;
-  focalX?: T;
-  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cursos-academicos_select".
+ */
+export interface CursosAcademicosSelect<T extends boolean = true> {
+  nombre?: T;
+  estado?: T;
+  inicio?: T;
+  fin?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "etiquetas_select".
+ */
+export interface EtiquetasSelect<T extends boolean = true> {
+  nombre?: T;
+  slug?: T;
+  grupoEtiqueta?: T;
+  descripcion?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1782,7 +3687,9 @@ export interface SuscriptoresSelect<T extends boolean = true> {
 export interface UsersSelect<T extends boolean = true> {
   nombre?: T;
   roles?: T;
-  areas?: T;
+  departamentos?: T;
+  familias?: T;
+  perfilPersonal?: T;
   updatedAt?: T;
   createdAt?: T;
   enableAPIKey?: T;
@@ -2029,38 +3936,75 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
  */
 export interface Portada {
   id: number;
-  /**
-   * Imágenes panorámicas del carrusel superior.
-   */
-  slides?: (number | Media)[] | null;
-  intro?:
+  hero?: {
+    linea1?: string | null;
+    linea2?: string | null;
+    anioOrigen?: string | null;
+    imagenInline?: (number | null) | Media;
+  };
+  video?: {
+    mp4Url?: string | null;
+    youtubeId?: string | null;
+    poster?: (number | null) | Media;
+  };
+  manifiesto?: string | null;
+  datosClave?:
     | {
-        contenido?: {
-          root: {
-            type: string;
-            children: {
-              type: any;
-              version: number;
-              [k: string]: unknown;
-            }[];
-            direction: ('ltr' | 'rtl') | null;
-            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-            indent: number;
-            version: number;
-          };
-          [k: string]: unknown;
-        } | null;
+        etiqueta: string;
+        valor: string;
         id?: string | null;
       }[]
     | null;
-  /**
-   * Vacío = las 6 últimas del blog general.
-   */
-  destacadas?: (number | Post)[] | null;
-  /**
-   * Se usa una al azar si la página no tiene imagen propia.
-   */
-  cabeceras?: (number | Media)[] | null;
+  tablonDestacados?:
+    | {
+        relationTo: 'avisos';
+        value: number | Aviso;
+      }[]
+    | null;
+  dockUltimasNoticias?:
+    | (
+        | {
+            relationTo: 'avisos';
+            value: number | Aviso;
+          }
+        | {
+            relationTo: 'actualidad';
+            value: number | Actualidad;
+          }
+      )[]
+    | null;
+  actualidadDestacada?:
+    | {
+        relationTo: 'actualidad';
+        value: number | Actualidad;
+      }[]
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "escuela".
+ */
+export interface Escuela {
+  id: number;
+  fraseApertura?: string | null;
+  fotosApertura?:
+    | {
+        anio: string;
+        leyenda?: string | null;
+        imagen?: (number | null) | Media;
+        id?: string | null;
+      }[]
+    | null;
+  datosInstitucionales?:
+    | {
+        etiqueta: string;
+        valor: string;
+        id?: string | null;
+      }[]
+    | null;
+  documentosInstitucionales?: (number | Documento)[] | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2070,28 +4014,17 @@ export interface Portada {
  */
 export interface Header {
   id: number;
+  archiveUrl?: string | null;
+  archiveActivo?: boolean | null;
+  inglesActivo?: boolean | null;
+  aulaVirtualUrl?: string | null;
   nav?:
     | {
         label: string;
-        tipo?: ('interno' | 'externo') | null;
-        referencia?:
-          | ({
-              relationTo: 'pages';
-              value: number | Page;
-            } | null)
-          | ({
-              relationTo: 'posts';
-              value: number | Post;
-            } | null)
-          | ({
-              relationTo: 'ciclos';
-              value: number | Ciclo;
-            } | null)
-          | ({
-              relationTo: 'tramites';
-              value: number | Tramite;
-            } | null);
-        url?: string | null;
+        url: string;
+        subtitulo?: string | null;
+        tokenColor?: ('orange' | 'sky' | 'sand' | 'garnet' | 'mauve') | null;
+        esProvisionalArchive?: boolean | null;
         children?:
           | {
               label: string;
@@ -2102,16 +4035,32 @@ export interface Header {
                     value: number | Page;
                   } | null)
                 | ({
-                    relationTo: 'posts';
-                    value: number | Post;
-                  } | null)
-                | ({
-                    relationTo: 'ciclos';
-                    value: number | Ciclo;
+                    relationTo: 'programas-reglados';
+                    value: number | ProgramasReglado;
                   } | null)
                 | ({
                     relationTo: 'tramites';
                     value: number | Tramite;
+                  } | null)
+                | ({
+                    relationTo: 'avisos';
+                    value: number | Aviso;
+                  } | null)
+                | ({
+                    relationTo: 'actualidad';
+                    value: number | Actualidad;
+                  } | null)
+                | ({
+                    relationTo: 'proyectos';
+                    value: number | Proyecto;
+                  } | null)
+                | ({
+                    relationTo: 'espacios';
+                    value: number | Espacio;
+                  } | null)
+                | ({
+                    relationTo: 'cursos-cortos';
+                    value: number | CursosCorto;
                   } | null);
               url?: string | null;
               id?: string | null;
@@ -2130,13 +4079,15 @@ export interface Header {
 export interface Footer {
   id: number;
   direccion?: string | null;
+  mapaUrl?: string | null;
+  emailContacto?: string | null;
+  horarioCentro?: string | null;
   telefonos?:
     | {
         numero: string;
         id?: string | null;
       }[]
     | null;
-  horario?: string | null;
   redes?:
     | {
         red: 'instagram' | 'youtube' | 'facebook' | 'linkedin' | 'x';
@@ -2146,7 +4097,8 @@ export interface Footer {
     | null;
   columnas?:
     | {
-        titulo?: string | null;
+        titulo: string;
+        url?: string | null;
         enlaces?:
           | {
               label: string;
@@ -2157,21 +4109,108 @@ export interface Footer {
                     value: number | Page;
                   } | null)
                 | ({
-                    relationTo: 'posts';
-                    value: number | Post;
-                  } | null)
-                | ({
-                    relationTo: 'ciclos';
-                    value: number | Ciclo;
+                    relationTo: 'programas-reglados';
+                    value: number | ProgramasReglado;
                   } | null)
                 | ({
                     relationTo: 'tramites';
                     value: number | Tramite;
+                  } | null)
+                | ({
+                    relationTo: 'avisos';
+                    value: number | Aviso;
+                  } | null)
+                | ({
+                    relationTo: 'actualidad';
+                    value: number | Actualidad;
+                  } | null)
+                | ({
+                    relationTo: 'proyectos';
+                    value: number | Proyecto;
+                  } | null)
+                | ({
+                    relationTo: 'espacios';
+                    value: number | Espacio;
+                  } | null)
+                | ({
+                    relationTo: 'cursos-cortos';
+                    value: number | CursosCorto;
                   } | null);
               url?: string | null;
               id?: string | null;
             }[]
           | null;
+        id?: string | null;
+      }[]
+    | null;
+  enlacesPieLegal?:
+    | {
+        label: string;
+        tipo?: ('interno' | 'externo') | null;
+        referencia?:
+          | ({
+              relationTo: 'pages';
+              value: number | Page;
+            } | null)
+          | ({
+              relationTo: 'programas-reglados';
+              value: number | ProgramasReglado;
+            } | null)
+          | ({
+              relationTo: 'tramites';
+              value: number | Tramite;
+            } | null)
+          | ({
+              relationTo: 'avisos';
+              value: number | Aviso;
+            } | null)
+          | ({
+              relationTo: 'actualidad';
+              value: number | Actualidad;
+            } | null)
+          | ({
+              relationTo: 'proyectos';
+              value: number | Proyecto;
+            } | null)
+          | ({
+              relationTo: 'espacios';
+              value: number | Espacio;
+            } | null)
+          | ({
+              relationTo: 'cursos-cortos';
+              value: number | CursosCorto;
+            } | null);
+        url?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "estructura-horaria".
+ */
+export interface EstructuraHoraria {
+  id: number;
+  mostrarProfesorPorDefecto?: boolean | null;
+  tramosManana?:
+    | {
+        codigo: string;
+        etiqueta: string;
+        inicio: string;
+        fin: string;
+        esLectivo?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  tramosTarde?:
+    | {
+        codigo: string;
+        etiqueta: string;
+        inicio: string;
+        fin: string;
+        esLectivo?: boolean | null;
         id?: string | null;
       }[]
     | null;
@@ -2185,20 +4224,60 @@ export interface Footer {
 export interface Ajuste {
   id: number;
   /**
-   * Lo usan los listados de documentos y horarios "del curso vigente".
+   * Determina qué horarios, avisos y guías se muestran por defecto como actuales.
    */
   cursoVigente?: (number | null) | CursosAcademico;
   horarioSecretaria?: string | null;
+  serviciosDigitales?: {
+    robleRaicesUrl?: string | null;
+    aulaVirtualUrl?: string | null;
+  };
   emails?: {
     secretaria?: string | null;
     jefatura?: string | null;
     erasmus?: string | null;
   };
-  aviso?: {
-    activo?: boolean | null;
-    texto?: string | null;
-    url?: string | null;
-  };
+  bloqueCierreDefecto?:
+    | {
+        label: string;
+        tipo?: ('interno' | 'externo') | null;
+        referencia?:
+          | ({
+              relationTo: 'pages';
+              value: number | Page;
+            } | null)
+          | ({
+              relationTo: 'programas-reglados';
+              value: number | ProgramasReglado;
+            } | null)
+          | ({
+              relationTo: 'tramites';
+              value: number | Tramite;
+            } | null)
+          | ({
+              relationTo: 'avisos';
+              value: number | Aviso;
+            } | null)
+          | ({
+              relationTo: 'actualidad';
+              value: number | Actualidad;
+            } | null)
+          | ({
+              relationTo: 'proyectos';
+              value: number | Proyecto;
+            } | null)
+          | ({
+              relationTo: 'espacios';
+              value: number | Espacio;
+            } | null)
+          | ({
+              relationTo: 'cursos-cortos';
+              value: number | CursosCorto;
+            } | null);
+        url?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2207,15 +4286,58 @@ export interface Ajuste {
  * via the `definition` "portada_select".
  */
 export interface PortadaSelect<T extends boolean = true> {
-  slides?: T;
-  intro?:
+  hero?:
     | T
     | {
-        contenido?: T;
+        linea1?: T;
+        linea2?: T;
+        anioOrigen?: T;
+        imagenInline?: T;
+      };
+  video?:
+    | T
+    | {
+        mp4Url?: T;
+        youtubeId?: T;
+        poster?: T;
+      };
+  manifiesto?: T;
+  datosClave?:
+    | T
+    | {
+        etiqueta?: T;
+        valor?: T;
         id?: T;
       };
-  destacadas?: T;
-  cabeceras?: T;
+  tablonDestacados?: T;
+  dockUltimasNoticias?: T;
+  actualidadDestacada?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "escuela_select".
+ */
+export interface EscuelaSelect<T extends boolean = true> {
+  fraseApertura?: T;
+  fotosApertura?:
+    | T
+    | {
+        anio?: T;
+        leyenda?: T;
+        imagen?: T;
+        id?: T;
+      };
+  datosInstitucionales?:
+    | T
+    | {
+        etiqueta?: T;
+        valor?: T;
+        id?: T;
+      };
+  documentosInstitucionales?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
@@ -2225,13 +4347,18 @@ export interface PortadaSelect<T extends boolean = true> {
  * via the `definition` "header_select".
  */
 export interface HeaderSelect<T extends boolean = true> {
+  archiveUrl?: T;
+  archiveActivo?: T;
+  inglesActivo?: T;
+  aulaVirtualUrl?: T;
   nav?:
     | T
     | {
         label?: T;
-        tipo?: T;
-        referencia?: T;
         url?: T;
+        subtitulo?: T;
+        tokenColor?: T;
+        esProvisionalArchive?: T;
         children?:
           | T
           | {
@@ -2253,13 +4380,15 @@ export interface HeaderSelect<T extends boolean = true> {
  */
 export interface FooterSelect<T extends boolean = true> {
   direccion?: T;
+  mapaUrl?: T;
+  emailContacto?: T;
+  horarioCentro?: T;
   telefonos?:
     | T
     | {
         numero?: T;
         id?: T;
       };
-  horario?: T;
   redes?:
     | T
     | {
@@ -2271,6 +4400,7 @@ export interface FooterSelect<T extends boolean = true> {
     | T
     | {
         titulo?: T;
+        url?: T;
         enlaces?:
           | T
           | {
@@ -2280,6 +4410,45 @@ export interface FooterSelect<T extends boolean = true> {
               url?: T;
               id?: T;
             };
+        id?: T;
+      };
+  enlacesPieLegal?:
+    | T
+    | {
+        label?: T;
+        tipo?: T;
+        referencia?: T;
+        url?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "estructura-horaria_select".
+ */
+export interface EstructuraHorariaSelect<T extends boolean = true> {
+  mostrarProfesorPorDefecto?: T;
+  tramosManana?:
+    | T
+    | {
+        codigo?: T;
+        etiqueta?: T;
+        inicio?: T;
+        fin?: T;
+        esLectivo?: T;
+        id?: T;
+      };
+  tramosTarde?:
+    | T
+    | {
+        codigo?: T;
+        etiqueta?: T;
+        inicio?: T;
+        fin?: T;
+        esLectivo?: T;
         id?: T;
       };
   updatedAt?: T;
@@ -2293,6 +4462,12 @@ export interface FooterSelect<T extends boolean = true> {
 export interface AjustesSelect<T extends boolean = true> {
   cursoVigente?: T;
   horarioSecretaria?: T;
+  serviciosDigitales?:
+    | T
+    | {
+        robleRaicesUrl?: T;
+        aulaVirtualUrl?: T;
+      };
   emails?:
     | T
     | {
@@ -2300,12 +4475,14 @@ export interface AjustesSelect<T extends boolean = true> {
         jefatura?: T;
         erasmus?: T;
       };
-  aviso?:
+  bloqueCierreDefecto?:
     | T
     | {
-        activo?: T;
-        texto?: T;
+        label?: T;
+        tipo?: T;
+        referencia?: T;
         url?: T;
+        id?: T;
       };
   updatedAt?: T;
   createdAt?: T;
@@ -2331,24 +4508,56 @@ export interface TaskSchedulePublish {
     locale?: string | null;
     doc?:
       | ({
-          relationTo: 'pages';
-          value: number | Page;
+          relationTo: 'programas-reglados';
+          value: number | ProgramasReglado;
         } | null)
       | ({
-          relationTo: 'posts';
-          value: number | Post;
+          relationTo: 'guias-docentes';
+          value: number | GuiasDocente;
         } | null)
       | ({
-          relationTo: 'ciclos';
-          value: number | Ciclo;
+          relationTo: 'cursos-cortos';
+          value: number | CursosCorto;
+        } | null)
+      | ({
+          relationTo: 'grupos-horarios';
+          value: number | GruposHorario;
+        } | null)
+      | ({
+          relationTo: 'personal';
+          value: number | Personal;
+        } | null)
+      | ({
+          relationTo: 'espacios';
+          value: number | Espacio;
+        } | null)
+      | ({
+          relationTo: 'tramites';
+          value: number | Tramite;
+        } | null)
+      | ({
+          relationTo: 'avisos';
+          value: number | Aviso;
+        } | null)
+      | ({
+          relationTo: 'actualidad';
+          value: number | Actualidad;
         } | null)
       | ({
           relationTo: 'proyectos';
           value: number | Proyecto;
         } | null)
       | ({
-          relationTo: 'tramites';
-          value: number | Tramite;
+          relationTo: 'pages';
+          value: number | Page;
+        } | null)
+      | ({
+          relationTo: 'capitulos-historia';
+          value: number | CapitulosHistoria;
+        } | null)
+      | ({
+          relationTo: 'publicaciones';
+          value: number | Publicacione;
         } | null);
     global?: string | null;
     user?: {

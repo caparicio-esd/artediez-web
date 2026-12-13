@@ -1,354 +1,410 @@
 import 'server-only'
 import config from '@payload-config'
-import { sql } from '@payloadcms/db-postgres'
+import { draftMode } from 'next/headers'
 import { getPayload, type CollectionSlug, type Where } from 'payload'
 import type { Locale } from '@/lib/i18n'
-import { cicloUrl, postUrl } from '@/lib/urls'
+import {
+  actualidadUrl,
+  avisoUrl,
+  familiaUrl,
+  historiaUrl,
+  programaUrl,
+  tramiteUrl,
+} from '@/lib/urls'
 
 /**
- * Data layer of the /next-ui explorer: the same paths as the public site, resolved straight
- * against the Local API (published documents only, no cache) and enriched with every relation
- * the data model knows, so the information architecture can be checked page by page.
+ * Data layer of the `/next-ui` Information Architecture Explorer for IA v1.5 (`informe-implementacion-artediez-v4.html`).
+ * Resolves canonical max-3-level paths (`/estudios/...`, `/acceso-y-tramites/...`, `/tablon/...`,
+ * `/actualidad/...`, `/proyectos/...`, `/escuela/...`, `/estudiantes/...`, `/internacional/...`, `/empresas`),
+ * `/_/<collection>` inspector routes, and stored 308 legacy redirects.
  */
 
-// Documents travel as loose records: this UI shows whatever fields each collection has.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Doc = Record<string, any>
 
 export const payload = () => getPayload({ config })
-const published: Where = { _status: { equals: 'published' } }
-const pub = (...where: Where[]): Where => ({ and: [published, ...where] })
 
-export async function find(collection: CollectionSlug, locale: Locale, where: Where = {}, opts: { limit?: number; page?: number; sort?: string; depth?: number } = {}) {
-  const versioned = ['pages', 'posts', 'ciclos', 'proyectos', 'tramites'].includes(collection)
+export const VERSIONED_COLLECTIONS = new Set<CollectionSlug>([
+  'programas-reglados',
+  'guias-docentes',
+  'cursos-cortos',
+  'grupos-horarios',
+  'personal',
+  'espacios',
+  'tramites',
+  'avisos',
+  'actualidad',
+  'publicaciones',
+  'proyectos',
+  'pages',
+  'capitulos-historia',
+])
+
+export async function find(
+  collection: CollectionSlug,
+  locale: Locale,
+  where: Where = {},
+  opts: { limit?: number; page?: number; sort?: string; depth?: number } = {},
+) {
+  const isDraft = (await draftMode()).isEnabled
+  const versioned = VERSIONED_COLLECTIONS.has(collection)
+  const finalWhere: Where =
+    versioned && !isDraft ? { and: [{ _status: { equals: 'published' } }, where] } : where
+
   return (await payload()).find({
     collection,
     locale,
-    where: versioned ? pub(where) : where,
+    draft: isDraft,
+    where: finalWhere,
     limit: opts.limit ?? 100,
     page: opts.page ?? 1,
     sort: opts.sort,
     depth: opts.depth ?? 1,
   }) as Promise<{ docs: Doc[]; totalDocs: number; totalPages: number; page?: number }>
 }
-const one = async (c: CollectionSlug, l: Locale, w: Where, depth = 2) => (await find(c, l, w, { limit: 1, depth })).docs[0] ?? null
 
-/** True when the field has its own English value (read without fallback). */
+const one = async (c: CollectionSlug, l: Locale, w: Where, depth = 2) =>
+  (await find(c, l, w, { limit: 1, depth })).docs[0] ?? null
+
 export async function hasEnglish(collection: CollectionSlug, id: number, field: string) {
-  const d = (await (await payload()).findByID({ collection, id, locale: 'en', fallbackLocale: false as never, depth: 0, draft: false })) as Doc
+  const d = (await (
+    await payload()
+  ).findByID({
+    collection,
+    id,
+    locale: 'en',
+    fallbackLocale: false as never,
+    depth: 0,
+    draft: false,
+  }).catch(() => null)) as Doc | null
   return Boolean(d?.[field])
 }
 
-/* ------------------------------------------------------------------ URLs */
+/* ------------------------------------------------------------------ Canonical URLs */
 
 export const pageUrl = (p: Doc) => p.breadcrumbs?.at(-1)?.url ?? `/${p.slug}`
-export const areaUrl = (a: Doc) => `/oferta-educativa/${a.slug}`
-export const blogUrl = (b: Doc) => (b.ruta ? `/${b.ruta}` : '/blog')
-export const tramiteUrl = (t: Doc) => `/la-escuela-de-arte-numero-diez/secretaria/${t.slug}`
-export const proyectoUrl = (p: Doc) => `/proyectos/${p.slug}`
-export const categoriaUrl = (c: Doc) => `/blog/category/${c.slug}`
-export { cicloUrl, postUrl }
 
-/** Canonical path of any document, by collection. */
 export function urlOf(collection: string, d: Doc): string {
   switch (collection) {
+    case 'familias':
+      return familiaUrl(d.slug)
+    case 'programas-reglados':
+      return programaUrl(d as never)
+    case 'modulos':
+      return `/_/modulos/${d.id}`
+    case 'guias-docentes':
+      return `/_/guias-docentes/${d.id}`
+    case 'cursos-cortos':
+      return `/cursos/${d.slug}`
+    case 'grupos-horarios':
+      return `/_/grupos-horarios/${d.id}`
+    case 'hitos-calendario':
+      return `/_/hitos-calendario/${d.id}`
+    case 'personal':
+      return `/_/personal/${d.id}`
+    case 'espacios':
+      return `/_/espacios/${d.id}`
+    case 'tramites':
+      return tramiteUrl(d as never)
+    case 'avisos':
+      return avisoUrl(d as never)
+    case 'actualidad':
+      return actualidadUrl(d as never)
+    case 'publicaciones':
+      return `/publicaciones/${d.slug}`
+    case 'proyectos':
+      return `/proyectos/${d.slug}`
+    case 'partners':
+      return `/_/partners/${d.id}`
+    case 'capitulos-historia':
+      return historiaUrl(d as never)
     case 'pages':
       return pageUrl(d)
-    case 'posts':
-      return postUrl(d as never)
-    case 'ciclos':
-      return cicloUrl(d as never)
-    case 'areas':
-      return areaUrl(d)
-    case 'blogs':
-      return blogUrl(d)
-    case 'tramites':
-      return tramiteUrl(d)
-    case 'proyectos':
-      return proyectoUrl(d)
-    case 'categorias':
-      return categoriaUrl(d)
     default:
       return `/_/${collection}/${d.id}`
   }
 }
 
+const DAY = 24 * 60 * 60 * 1000
+
+export function filterOpenTramites(docs: Doc[]): Doc[] {
+  const nowMs = Date.now()
+  return docs.filter((tr) =>
+    (tr.plazos ?? []).some((p: Doc) => {
+      const ini = p.inicio ? new Date(p.inicio).getTime() : null
+      const fin = p.fin ? new Date(p.fin).getTime() + DAY - 1 : null
+      return Boolean(ini && fin && ini <= nowMs && nowMs <= fin)
+    }),
+  )
+}
+
 export const titleOf = (d: Doc | null | undefined): string =>
-  !d || typeof d !== 'object' ? '' : (d.titulo ?? d.nombre ?? d.filename ?? d.slug ?? `#${d.id}`)
+  !d || typeof d !== 'object'
+    ? ''
+    : (d.titulo ??
+        d.nombreCompleto ??
+        d.etiquetaGrupo ??
+        d.tituloGuia ??
+        d.tituloPuesto ??
+        d.nombre ??
+        d.filename ??
+        d.slug ??
+        `#${d.id}`)
 
-/* ------------------------------------------------------------------ resolution */
-
-const SECRETARIA = ['la-escuela-de-arte-numero-diez', 'secretaria']
+/* ------------------------------------------------------------------ Path Resolution */
 
 export type Resolved =
   | { kind: 'home' }
   | { kind: 'search'; q: string }
+  | { kind: 'estudios' }
+  | { kind: 'tramites-index' }
+  | { kind: 'escuela' }
   | { kind: 'list'; collection: CollectionSlug }
   | { kind: 'record'; collection: CollectionSlug; id: number }
-  | { kind: 'blog'; blog: Doc; page: number }
-  | { kind: 'areas' }
-  | { kind: 'proyectos' }
   | { kind: 'doc'; collection: CollectionSlug; doc: Doc }
+  | { kind: 'redirect'; to: string }
   | null
 
 export async function resolve(seg: string[], locale: Locale, q = ''): Promise<Resolved> {
   const [a, b, c] = seg
   if (!seg.length) return { kind: 'home' }
-  // Explorer-only routes: /_/<collection> lists and /_/<collection>/<id> records.
-  if (a === '_' && b) return c ? { kind: 'record', collection: b as CollectionSlug, id: Number(c) } : { kind: 'list', collection: b as CollectionSlug }
+  if (a === '_' && b) {
+    return c
+      ? { kind: 'record', collection: b as CollectionSlug, id: Number(c) }
+      : { kind: 'list', collection: b as CollectionSlug }
+  }
   if (a === 'buscar') return { kind: 'search', q }
-  if (a === 'oferta-educativa') {
-    if (!b) return { kind: 'areas' }
-    if (c) {
-      const doc = await one('ciclos', locale, { slug: { equals: c } }, 2)
-      return doc ? { kind: 'doc', collection: 'ciclos', doc } : null
+
+  // 1. Estudios (/estudios y /estudios/{ciclo})
+  if (a === 'estudios') {
+    if (!b) return { kind: 'estudios' }
+    if (!c) {
+      const cycle = await one('programas-reglados', locale, { slug: { equals: b } }, 2)
+      if (cycle) return { kind: 'doc', collection: 'programas-reglados', doc: cycle }
+      const fam = await one('familias', locale, { slug: { equals: b } }, 1)
+      if (fam) return { kind: 'redirect', to: familiaUrl(fam.slug) }
+    } else {
+      const cycle = await one('programas-reglados', locale, { slug: { equals: c } }, 2)
+      if (cycle) return { kind: 'redirect', to: programaUrl(cycle as never) }
     }
-    const doc = await one('areas', locale, { slug: { equals: b } })
-    return doc ? { kind: 'doc', collection: 'areas', doc } : null
   }
-  if (a === 'ciclos' && b) {
-    const doc = await one('ciclos', locale, { slug: { equals: b } }, 2)
-    return doc ? { kind: 'doc', collection: 'ciclos', doc } : null
+
+  if (a === 'cursos') {
+    if (!b) return { kind: 'list', collection: 'cursos-cortos' }
+    const doc = await one('cursos-cortos', locale, { slug: { equals: b } })
+    return doc ? { kind: 'doc', collection: 'cursos-cortos', doc } : null
   }
+
+  // 2. Acceso y trámites (/acceso-y-tramites y /acceso-y-tramites/{slug})
+  if (a === 'acceso-y-tramites') {
+    if (!b) return { kind: 'tramites-index' }
+    const doc = await one('tramites', locale, { slug: { equals: b } }, 2)
+    return doc ? { kind: 'doc', collection: 'tramites', doc } : null
+  }
+
+  // 3. Tablón (/tablon y /tablon/{slug})
+  if (a === 'tablon') {
+    if (!b) return { kind: 'list', collection: 'avisos' }
+    const doc = await one('avisos', locale, { slug: { equals: b } }, 2)
+    return doc ? { kind: 'doc', collection: 'avisos', doc } : null
+  }
+
+  // 4. Actualidad (/actualidad y /actualidad/{slug})
+  if (a === 'actualidad') {
+    if (!b) return { kind: 'list', collection: 'actualidad' }
+    const doc = await one('actualidad', locale, { slug: { equals: b } }, 2)
+    return doc ? { kind: 'doc', collection: 'actualidad', doc } : null
+  }
+
+  // 5. Proyectos (/proyectos y /proyectos/{slug})
   if (a === 'proyectos') {
-    if (!b) return { kind: 'proyectos' }
-    const doc = await one('proyectos', locale, { slug: { equals: b } })
+    if (!b) return { kind: 'list', collection: 'proyectos' }
+    const doc = await one('proyectos', locale, { slug: { equals: b } }, 2)
     return doc ? { kind: 'doc', collection: 'proyectos', doc } : null
   }
-  if (a === 'blog') {
-    if (b === 'category' && c) {
-      const doc = await one('categorias', locale, { slug: { equals: c } })
-      return doc ? { kind: 'doc', collection: 'categorias', doc } : null
-    }
-    const main = await one('blogs', locale, { or: [{ ruta: { exists: false } }, { ruta: { equals: '' } }] })
-    if (!b || (b === 'page' && c)) return main ? { kind: 'blog', blog: main, page: Number(c) || 1 } : null
-    const doc = await one('posts', locale, { slug: { equals: b } }, 2)
-    return doc ? { kind: 'doc', collection: 'posts', doc } : null
+
+  // 6. Publicaciones
+  if (a === 'publicaciones') {
+    if (!b) return { kind: 'list', collection: 'publicaciones' }
+    const doc = await one('publicaciones', locale, { slug: { equals: b } })
+    return doc ? { kind: 'doc', collection: 'publicaciones', doc } : null
   }
-  const blog = await one('blogs', locale, { ruta: { equals: a } })
-  if (blog) {
-    if (seg.length === 1) return { kind: 'blog', blog, page: 1 }
-    if (b === 'page' && c) return { kind: 'blog', blog, page: Number(c) || 1 }
-    if (seg.length === 5) {
-      const doc = await one('posts', locale, { slug: { equals: seg[4] } }, 2)
-      return doc ? { kind: 'doc', collection: 'posts', doc } : null
-    }
-    return null
+
+  // 7. Página narrativa Escuela (/escuela)
+  if (a === 'escuela' && !b) {
+    return { kind: 'escuela' }
   }
-  if (seg.length === 3 && a === SECRETARIA[0] && b === SECRETARIA[1]) {
-    const doc = await one('tramites', locale, { slug: { equals: c } })
-    if (doc) return { kind: 'doc', collection: 'tramites', doc }
-  }
-  // CMS pages: the path is matched in Spanish (breadcrumbs are localized, without fallback).
+
+  // 8. Institutional CMS pages (/estudiantes/*, /internacional/*, /escuela/*, /empresas, legal)
   const url = `/${seg.join('/')}`
-  const { docs } = await find('pages', 'es', { 'breadcrumbs.url': { equals: url } }, { limit: 20, depth: 0 })
-  const hit = docs.find((d) => d.breadcrumbs?.at(-1)?.url === url)
-  if (!hit) return null
-  const doc = await one('pages', locale, { id: { equals: hit.id } }, 2)
-  return doc ? { kind: 'doc', collection: 'pages', doc } : null
+  const { docs: pageMatches } = await find(
+    'pages',
+    'es',
+    { 'breadcrumbs.url': { equals: url } },
+    { limit: 10, depth: 0 },
+  )
+  const hit = pageMatches.find((d) => d.breadcrumbs?.at(-1)?.url === url)
+  if (hit) {
+    const doc = await one('pages', locale, { id: { equals: hit.id } }, 2)
+    if (doc) return { kind: 'doc', collection: 'pages', doc }
+  }
+
+  // 9. Stored legacy 308 Redirects
+  const redir = await one('redirects', locale, { from: { equals: url } }, 0)
+  if (redir?.to?.url) return { kind: 'redirect', to: redir.to.url }
+
+  return null
 }
 
-/* ------------------------------------------------------------------ relations */
+/* ------------------------------------------------------------------ Cross-Domain Relations */
 
 export type RelItem = { title: string; href: string; meta?: string; type?: string }
-export type RelGroup = { label: string; items: RelItem[]; total?: number; more?: string }
+export type RelGroup = { label: string; items: RelItem[]; total?: number }
 
-const item = (collection: string, d: Doc, meta?: string): RelItem => ({ title: titleOf(d), href: urlOf(collection, d), meta, type: collection })
-const fecha = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('es-ES', { year: 'numeric', month: 'short', day: 'numeric' }) : undefined)
-const ids = (v: unknown): number[] => (Array.isArray(v) ? v : v ? [v] : []).map((x) => (typeof x === 'object' && x ? (x as Doc).id : x)).filter(Boolean)
+const item = (collection: string, d: Doc, meta?: string): RelItem => ({
+  title: titleOf(d),
+  href: urlOf(collection, d),
+  meta,
+  type: collection,
+})
 
-/** Internal paths linked from a Lexical value (any depth). */
+const shortDate = (iso?: string) =>
+  iso
+    ? new Date(iso).toLocaleDateString('es-ES', { year: 'numeric', month: 'short', day: 'numeric' })
+    : undefined
+
 export function linksIn(value: unknown, out = new Set<string>()): Set<string> {
   if (Array.isArray(value)) value.forEach((v) => linksIn(v, out))
   else if (value && typeof value === 'object') {
     const o = value as Doc
-    if ((o.type === 'link' || o.type === 'autolink') && typeof o.fields?.url === 'string' && o.fields.url.startsWith('/')) out.add(o.fields.url.split('#')[0])
+    if (
+      (o.type === 'link' || o.type === 'autolink') &&
+      typeof o.fields?.url === 'string' &&
+      o.fields.url.startsWith('/')
+    ) {
+      out.add(o.fields.url.split('#')[0])
+    }
     Object.values(o).forEach((v) => linksIn(v, out))
   }
   return out
 }
 
-/**
- * Documents whose rich text links to `url` (Spanish content), straight from the JSON columns.
- * Lexical stores links as `"url": "/path"`.
- */
-export async function backlinks(url: string): Promise<RelItem[]> {
-  const p = await payload()
-  const needle = `%"url": "${url.replace(/[%_\\]/g, '\\$&')}"%`
-  const db = (p.db as unknown as { drizzle: { execute: (q: unknown) => Promise<{ rows: Doc[] }> } }).drizzle
-  const { rows } = await db.execute(sql`
-    select 'pages' as c, b._parent_id as id from pages_blocks_texto_rico b where b._locale = 'es' and b.contenido::text like ${needle}
-    union select 'posts', l._parent_id from posts_locales l where l._locale = 'es' and l.contenido::text like ${needle}
-    union select 'ciclos', l._parent_id from ciclos_locales l where l._locale = 'es' and l.descripcion::text like ${needle}
-    union select 'tramites', l._parent_id from tramites_locales l where l._locale = 'es' and (l.requisitos::text like ${needle} or l.procedimiento::text like ${needle})
-    limit 60`)
-  const out: RelItem[] = []
-  for (const c of ['pages', 'posts', 'ciclos', 'tramites'] as const) {
-    const list = rows.filter((r) => r.c === c).map((r) => Number(r.id))
-    if (!list.length) continue
-    const { docs } = await find(c, 'es', { id: { in: list } }, { limit: 60, depth: 1 })
-    out.push(...docs.map((d) => item(c, d)))
-  }
-  return out
-}
-
-/** Menu entries (header and footer) that point at the URL. */
-async function menuRefs(url: string, locale: Locale): Promise<RelItem[]> {
-  const p = await payload()
-  const [header, footer] = await Promise.all([
-    p.findGlobal({ slug: 'header', locale, depth: 1 }) as Promise<Doc>,
-    p.findGlobal({ slug: 'footer', locale, depth: 1 }) as Promise<Doc>,
-  ])
-  const out: RelItem[] = []
-  for (const top of header.nav ?? []) {
-    if (top.url === url) out.push({ title: top.label, href: '/', meta: 'Menú principal', type: 'menu' })
-    for (const ch of top.children ?? []) if (ch.url === url) out.push({ title: `${top.label} › ${ch.label}`, href: '/', meta: 'Menú principal', type: 'menu' })
-  }
-  for (const col of footer.columnas ?? [])
-    for (const l of col.enlaces ?? []) if (l.url === url) out.push({ title: `${col.titulo ?? ''} › ${l.label}`, href: '/', meta: 'Pie de página', type: 'menu' })
-  return out
-}
-
-/** Every relation of a document, grouped for the side panel. */
-export async function relationsOf(collection: CollectionSlug, d: Doc, locale: Locale): Promise<RelGroup[]> {
+export async function relationsOf(
+  collection: CollectionSlug,
+  d: Doc,
+  locale: Locale,
+): Promise<RelGroup[]> {
   const groups: RelGroup[] = []
-  const add = (label: string, items: RelItem[], extra: Partial<RelGroup> = {}) => {
-    if (items.length) groups.push({ label, items, ...extra })
+  const add = (label: string, items: RelItem[], total?: number) => {
+    if (items.length) groups.push({ label, items, total })
   }
-  const url = urlOf(collection, d)
 
   switch (collection) {
-    case 'pages': {
-      const crumbs = (d.breadcrumbs ?? []).slice(0, -1)
-      add('Ruta', crumbs.map((c: Doc) => ({ title: c.label, href: c.url, type: 'pages' })))
-      const parentId = typeof d.parent === 'object' ? d.parent?.id : d.parent
-      const children = await find('pages', locale, { parent: { equals: d.id } }, { limit: 100, sort: 'titulo', depth: 0 })
-      add('Subpáginas', children.docs.map((c) => item('pages', c)), { total: children.totalDocs })
-      if (parentId) {
-        const sib = await find('pages', locale, { and: [{ parent: { equals: parentId } }, { id: { not_equals: d.id } }] }, { limit: 50, sort: 'titulo', depth: 0 })
-        add('Páginas hermanas', sib.docs.map((c) => item('pages', c)), { total: sib.totalDocs })
-      }
-      // Lists configured in the page blocks
-      for (const b of d.layout ?? []) {
-        if (b.blockType === 'listaDocumentos' && b.documentos?.length)
-          add(`Bloque: ${b.titulo || 'Documentos'}`, b.documentos.map((x: Doc) => ({ title: titleOf(x), href: `/_/documentos/${x.id}`, meta: x.tipo, type: 'documentos' })))
-        if (b.blockType === 'listaPosts') {
-          const w: Where[] = []
-          if (b.blog) w.push({ blog: { equals: ids(b.blog)[0] } })
-          if (b.categoria) w.push({ categorias: { in: ids(b.categoria) } })
-          if (b.area) w.push({ areas: { in: ids(b.area) } })
-          const r = await find('posts', locale, { and: w }, { limit: b.limite ?? 6, sort: '-publishedAt', depth: 1 })
-          add(`Bloque: ${b.titulo || 'Noticias'}`, r.docs.map((x) => item('posts', x, fecha(x.publishedAt))), { total: r.totalDocs })
-        }
-        if (b.blockType === 'listaCiclos') {
-          const r = await find('ciclos', locale, b.area ? { area: { equals: ids(b.area)[0] } } : {}, { limit: 50, depth: 1 })
-          add(`Bloque: ${b.titulo || 'Ciclos'}`, r.docs.map((x) => item('ciclos', x)))
-        }
-        if (b.blockType === 'listaTramites') {
-          const r = await find('tramites', locale, b.categoria ? { categoria: { equals: b.categoria } } : {}, { limit: 50, sort: 'orden', depth: 0 })
-          add(`Bloque: ${b.titulo || 'Trámites'}`, r.docs.map((x) => item('tramites', x)))
-        }
-        if (b.blockType === 'listaPartners') {
-          const r = await find('partners', locale, {}, { limit: 100, sort: 'pais', depth: 0 })
-          add('Bloque: Partners', r.docs.map((x) => ({ title: x.nombre, href: `/_/partners/${x.id}`, meta: x.pais, type: 'partners' })))
-        }
-      }
-      break
-    }
-    case 'posts': {
-      const blog = typeof d.blog === 'object' ? d.blog : null
-      if (blog) add('Blog', [item('blogs', blog)])
-      add('Categorías', (d.categorias ?? []).filter((x: unknown) => typeof x === 'object').map((x: Doc) => item('categorias', x)))
-      add('Áreas', (d.areas ?? []).filter((x: unknown) => typeof x === 'object').map((x: Doc) => item('areas', x)))
-      add('Ciclos', (d.ciclos ?? []).filter((x: unknown) => typeof x === 'object').map((x: Doc) => item('ciclos', x)))
-      add('Adjuntos', (d.adjuntos ?? []).filter((x: unknown) => typeof x === 'object').map((x: Doc) => ({ title: titleOf(x), href: `/_/documentos/${x.id}`, type: 'documentos' })))
-      const cats = ids(d.categorias)
-      if (cats.length) {
-        const r = await find('posts', locale, { and: [{ categorias: { in: cats } }, { id: { not_equals: d.id } }] }, { limit: 6, sort: '-publishedAt' })
-        add('Misma categoría', r.docs.map((x) => item('posts', x, fecha(x.publishedAt))), { total: r.totalDocs })
-      }
-      if (blog && d.publishedAt) {
-        const [prev, next] = await Promise.all([
-          find('posts', locale, { and: [{ blog: { equals: blog.id } }, { publishedAt: { less_than: d.publishedAt } }] }, { limit: 1, sort: '-publishedAt' }),
-          find('posts', locale, { and: [{ blog: { equals: blog.id } }, { publishedAt: { greater_than: d.publishedAt } }] }, { limit: 1, sort: 'publishedAt' }),
-        ])
-        add('Secuencia en el blog', [
-          ...prev.docs.map((x) => item('posts', x, `← anterior · ${fecha(x.publishedAt)}`)),
-          ...next.docs.map((x) => item('posts', x, `siguiente → · ${fecha(x.publishedAt)}`)),
-        ])
-      }
-      break
-    }
-    case 'ciclos': {
-      const area = typeof d.area === 'object' ? d.area : null
-      if (area) {
-        add('Área', [item('areas', area)])
-        const sib = await find('ciclos', locale, { and: [{ area: { equals: area.id } }, { id: { not_equals: d.id } }] }, { limit: 50 })
-        add('Otros ciclos del área', sib.docs.map((x) => item('ciclos', x, x.nivel)))
-      }
-      const docs = [d.planEstudios && ['Plan de estudios', d.planEstudios], d.folleto && ['Folleto', d.folleto], ...(d.horarios ?? []).map((h: Doc) => [`Horario ${titleOf(h.curso)} ${h.grupo ?? ''}`, h.documento])]
-        .filter((x): x is [string, Doc] => Boolean(x && typeof x[1] === 'object' && x[1]))
-      add('Documentos', docs.map(([m, x]) => ({ title: titleOf(x), href: `/_/documentos/${x.id}`, meta: m, type: 'documentos' })))
-      const [proy, posts] = await Promise.all([
-        find('proyectos', locale, { ciclo: { equals: d.id } }, { limit: 20 }),
-        find('posts', locale, { ciclos: { in: [d.id] } }, { limit: 10, sort: '-publishedAt' }),
+    case 'familias': {
+      const [progs, deptos, proys, acts] = await Promise.all([
+        find('programas-reglados', locale, { familia: { equals: d.id } }, { limit: 20 }),
+        find('departamentos', locale, { familiaVinculada: { equals: d.id } }, { limit: 10 }),
+        find('proyectos', locale, { familia: { equals: d.id } }, { limit: 12, sort: '-publishedAt' }),
+        find('actualidad', locale, { familias: { in: [d.id] } }, { limit: 10, sort: '-publishedAt' }),
       ])
-      add('Proyectos finales', proy.docs.map((x) => item('proyectos', x)), { total: proy.totalDocs })
-      add('Noticias del ciclo', posts.docs.map((x) => item('posts', x, fecha(x.publishedAt))), { total: posts.totalDocs })
+      add('Ciclos reglados', progs.docs.map((x) => item('programas-reglados', x, x.plan)), progs.totalDocs)
+      add('Departamentos', deptos.docs.map((x) => item('departamentos', x)))
+      add('Proyectos de estudiantes', proys.docs.map((x) => item('proyectos', x, x.tipoProyecto)), proys.totalDocs)
+      add('Actualidad vinculada', acts.docs.map((x) => item('actualidad', x, x.tipo)), acts.totalDocs)
       break
     }
-    case 'areas': {
-      const [ciclos, blogs, posts, partners, proy] = await Promise.all([
-        find('ciclos', locale, { area: { equals: d.id } }, { limit: 50 }),
-        find('blogs', locale, { area: { equals: d.id } }),
-        find('posts', locale, { areas: { in: [d.id] } }, { limit: 10, sort: '-publishedAt' }),
-        find('partners', locale, { areas: { in: [d.id] } }, { limit: 50 }),
-        find('proyectos', locale, { area: { equals: d.id } }, { limit: 20 }),
+    case 'programas-reglados': {
+      if (typeof d.familia === 'object' && d.familia) add('Familia', [item('familias', d.familia)])
+      const [mods, horarios, proys, acts] = await Promise.all([
+        find('modulos', locale, { programa: { equals: d.id } }, { limit: 40, sort: 'orden' }),
+        find('grupos-horarios', locale, { programa: { equals: d.id } }, { limit: 10 }),
+        find('proyectos', locale, { programa: { equals: d.id } }, { limit: 16, sort: '-publishedAt' }),
+        find('actualidad', locale, { programas: { in: [d.id] } }, { limit: 10, sort: '-publishedAt' }),
       ])
-      add('Ciclos', ciclos.docs.map((x) => item('ciclos', x, x.nivel)))
-      add('Blogs del área', blogs.docs.map((x) => item('blogs', x)))
-      add('Noticias etiquetadas', posts.docs.map((x) => item('posts', x, fecha(x.publishedAt))), { total: posts.totalDocs })
-      add('Proyectos', proy.docs.map((x) => item('proyectos', x)), { total: proy.totalDocs })
-      add('Partners', partners.docs.map((x) => ({ title: x.nombre, href: `/_/partners/${x.id}`, meta: x.pais, type: 'partners' })))
-      break
-    }
-    case 'categorias': {
-      const r = await find('posts', locale, { categorias: { in: [d.id] } }, { limit: 0, depth: 1 })
-      const byBlog = new Map<string, number>()
-      for (const p of r.docs) byBlog.set(titleOf(p.blog), (byBlog.get(titleOf(p.blog)) ?? 0) + 1)
-      add('Usada en blogs', [...byBlog].map(([t, n]) => ({ title: t, href: '#', meta: `${n} entradas`, type: 'blogs' })))
-      break
-    }
-    case 'blogs': {
-      if (typeof d.area === 'object' && d.area) add('Área', [item('areas', d.area)])
-      add('Menú del blog', (d.menu ?? []).map((m: Doc) => ({ title: m.label, href: m.url, type: 'menu' })))
+      add(
+        'Asignaturas del plan',
+        mods.docs.map((m) =>
+          item(
+            'modulos',
+            m,
+            `${m.curso === 'pfc' ? 'PFC' : `${m.curso}.º`} · ${m.horasSemanales ? `${m.horasSemanales} h/sem` : `${m.horasTotales} h`}`,
+          ),
+        ),
+        mods.totalDocs,
+      )
+      add('Grupos y horarios', horarios.docs.map((h) => item('grupos-horarios', h, h.turno)), horarios.totalDocs)
+      add('Proyectos de estudiantes', proys.docs.map((p) => item('proyectos', p, p.salidaProfesionalClave ?? p.tipoProyecto)), proys.totalDocs)
+      add('Actualidad del ciclo', acts.docs.map((a) => item('actualidad', a, `${a.tipo} · ${shortDate(a.publishedAt) ?? ''}`)), acts.totalDocs)
       break
     }
     case 'tramites': {
-      add('Formularios', (d.formularios ?? []).filter((x: unknown) => typeof x === 'object').map((x: Doc) => ({ title: titleOf(x), href: `/_/documentos/${x.id}`, type: 'documentos' })))
-      const r = await find('tramites', locale, { and: [{ categoria: { equals: d.categoria } }, { id: { not_equals: d.id } }] }, { limit: 50, sort: 'orden', depth: 0 })
-      add('Misma categoría', r.docs.map((x) => item('tramites', x)))
+      const avisos = await find('avisos', locale, { tramiteRelacionado: { equals: d.id } }, { limit: 10 })
+      add('Avisos del Tablón asociados', avisos.docs.map((a) => item('avisos', a, a.tipo)), avisos.totalDocs)
+      add(
+        '05 — Impresos numerados',
+        (d.impresos ?? [])
+          .filter((x: unknown) => typeof x === 'object' && x)
+          .map((x: Doc) => item('documentos', x, x.numeroImpreso ? `Nº ${x.numeroImpreso}` : x.codigoPermanente)),
+      )
+      add(
+        '09 — Trámites relacionados',
+        (d.tramitesRelacionados ?? [])
+          .filter((x: unknown) => typeof x === 'object' && x)
+          .map((x: Doc) => item('tramites', x, x.momentoCurso)),
+      )
+      break
+    }
+    case 'avisos': {
+      if (typeof d.tramiteRelacionado === 'object' && d.tramiteRelacionado) {
+        add('Trámite relacionado', [item('tramites', d.tramiteRelacionado, d.tramiteRelacionado.momentoCurso)])
+      }
+      break
+    }
+    case 'actualidad': {
+      if (typeof d.partnerRelacionado === 'object' && d.partnerRelacionado) {
+        add('Centro asociado Erasmus+', [item('partners', d.partnerRelacionado, d.partnerRelacionado.pais)])
+      }
+      add(
+        'Familias vinculadas',
+        (d.familias ?? [])
+          .filter((x: unknown) => typeof x === 'object' && x)
+          .map((x: Doc) => item('familias', x)),
+      )
+      add(
+        'Ciclos vinculados',
+        (d.programas ?? [])
+          .filter((x: unknown) => typeof x === 'object' && x)
+          .map((x: Doc) => item('programas-reglados', x, x.plan)),
+      )
       break
     }
     case 'proyectos': {
-      if (typeof d.ciclo === 'object' && d.ciclo) {
-        add('Ciclo', [item('ciclos', d.ciclo)])
-        const r = await find('proyectos', locale, { and: [{ ciclo: { equals: d.ciclo.id } }, { id: { not_equals: d.id } }] }, { limit: 20 })
-        add('Otros proyectos del ciclo', r.docs.map((x) => item('proyectos', x)))
-      }
-      if (typeof d.area === 'object' && d.area) add('Área', [item('areas', d.area)])
-      if (typeof d.memoria === 'object' && d.memoria) add('Memoria', [{ title: titleOf(d.memoria), href: `/_/documentos/${d.memoria.id}`, type: 'documentos' }])
+      if (typeof d.programa === 'object' && d.programa) add('Ciclo', [item('programas-reglados', d.programa)])
+      if (typeof d.familia === 'object' && d.familia) add('Familia', [item('familias', d.familia)])
+      break
+    }
+    case 'partners': {
+      const acts = await find('actualidad', locale, { partnerRelacionado: { equals: d.id } }, { limit: 12 })
+      add('Crónicas en Actualidad', acts.docs.map((a) => item('actualidad', a, shortDate(a.publishedAt))), acts.totalDocs)
       break
     }
   }
 
-  // Outgoing links from the content and incoming ones from other documents and menus
-  const out = [...linksIn([d.layout, d.contenido, d.descripcion, d.requisitos, d.procedimiento])].filter((u) => u !== url)
-  add('Enlaza a', out.slice(0, 40).map((u) => ({ title: u, href: u, type: 'link' })), { total: out.length })
-  if (!['categorias', 'blogs'].includes(collection)) {
-    const [inc, menus] = await Promise.all([backlinks(url), menuRefs(url, locale)])
-    add('Enlazado desde', inc.filter((x) => x.href !== url))
-    add('En menús', menus)
+  if (d.origenMigracion?.sourceKey) {
+    add('Origen WordPress', [
+      {
+        title: `${d.origenMigracion.wpSite} ${d.origenMigracion.wpId ? `#${d.origenMigracion.wpId}` : ''}`,
+        href: d.origenMigracion.wpOriginalUrl?.startsWith('http')
+          ? d.origenMigracion.wpOriginalUrl
+          : `https://artediez.es${d.origenMigracion.wpOriginalUrl ?? ''}`,
+        meta: d.origenMigracion.reglaAplicada,
+        type: 'link',
+      },
+    ])
   }
+
+  const out = [...linksIn([d.layout, d.contenido, d.descripcion, d.requisitos, d.comoPresentarlo])].slice(0, 25)
+  add('Enlaces internos en el texto', out.map((u) => ({ title: u, href: u, type: 'link' })))
+
   return groups
 }

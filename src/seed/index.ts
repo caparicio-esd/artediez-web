@@ -1,46 +1,33 @@
 /**
- * Base development data.  Usage:  pnpm seed
- * Idempotent: does nothing if areas already exist (`SEED_FORCE=1 pnpm seed` wipes and reseeds).
+ * Minimal base seed for the IA v1.5 Information Architecture.
+ * Usage:
+ *   pnpm seed               # idempotent (no-op if `familias` already exist)
+ *   SEED_FORCE=1 pnpm seed  # resets base taxonomies and globals
+ *
+ * For the full deterministic WordPress + design-prototype migration, run:
+ *   pnpm wp:transform && pnpm wp:load --reset
  */
 import config from '@payload-config'
-import { getPayload } from 'payload'
-import { slugify } from '@/fields/slug'
+import { getPayload, type CollectionSlug } from 'payload'
+import { DEFAULT_TRAMOS_MANANA, DEFAULT_TRAMOS_TARDE } from '@/lib/horarios'
 
 const ctx = { disableRevalidate: true }
-
-const richText = (...paragraphs: string[]) => ({
-  root: {
-    type: 'root',
-    format: '' as const,
-    indent: 0,
-    version: 1,
-    direction: 'ltr' as const,
-    children: paragraphs.map((text) => ({
-      type: 'paragraph',
-      format: '' as const,
-      indent: 0,
-      version: 1,
-      direction: 'ltr' as const,
-      textFormat: 0,
-      children: [{ type: 'text', text, format: 0, detail: 0, mode: 'normal', style: '', version: 1 }],
-    })),
-  },
-})
-
 const payload = await getPayload({ config })
 const force = process.argv.includes('--force') || process.env.SEED_FORCE === '1'
 
-const { totalDocs } = await payload.count({ collection: 'areas' })
+const { totalDocs } = await payload.count({ collection: 'familias' })
 if (totalDocs > 0 && !force) {
-  payload.logger.info('Ya hay datos. Usa `SEED_FORCE=1 pnpm seed` para repoblar.')
+  payload.logger.info('Ya existen familias profesionales. Usa `SEED_FORCE=1 pnpm seed` o `pnpm wp:load --reset`.')
   process.exit(0)
 }
 
 if (force) {
-  for (const collection of [
-    'posts', 'proyectos', 'ciclos', 'tramites', 'pages', 'partners',
-    'blogs', 'categorias', 'cursos-academicos', 'areas',
-  ] as const) {
+  const order: CollectionSlug[] = [
+    'departamentos',
+    'familias',
+    'cursos-academicos',
+  ]
+  for (const collection of order) {
     await payload.delete({ collection, where: { id: { exists: true } }, context: ctx })
   }
 }
@@ -48,62 +35,103 @@ if (force) {
 /* -------- Admin user -------- */
 const adminEmail = process.env.SEED_ADMIN_EMAIL || 'admin@artediez.local'
 const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'cambia-esto-ya'
-const existing = await payload.find({ collection: 'users', where: { email: { equals: adminEmail } }, limit: 1 })
+const existing = await payload.find({
+  collection: 'users',
+  where: { email: { equals: adminEmail } },
+  limit: 1,
+})
 if (!existing.docs.length) {
   await payload.create({
     collection: 'users',
     data: { email: adminEmail, password: adminPassword, nombre: 'Administración', roles: ['admin'] },
   })
-  payload.logger.info(`Admin creado: ${adminEmail} / ${adminPassword}`)
+  payload.logger.info(`Admin creado: ${adminEmail}`)
 }
 
-/* -------- Taxonomies -------- */
-const areasData = [
-  { nombre: 'Comunicación Gráfica y Audiovisual', slug: 'grafico', color: '#E4572E' },
-  { nombre: 'Artes del Libro', slug: 'artes-del-libro', color: '#29335C' },
-  { nombre: 'Diseño de Producto', slug: 'industrial', color: '#F3A712' },
-  { nombre: 'Diseño de Interiores', slug: 'interiores', color: '#669BBC' },
-  { nombre: 'Diseño de Moda', slug: 'moda', color: '#A8C686' },
+/* -------- 5 Official Professional Families (IA v1.5 order 01..05 & locked design tokens) -------- */
+const familiasData = [
+  {
+    nombre: 'Comunicación gráfica y audiovisual',
+    slug: 'comunicacion-grafica',
+    tokenColor: 'orange' as const,
+    orden: 1,
+    resumen: 'Imagen, tipografía, edición, pantalla, animación y fotografía.',
+  },
+  {
+    nombre: 'Artes del libro',
+    slug: 'artes-del-libro',
+    tokenColor: 'sky' as const,
+    orden: 2,
+    resumen: 'Grabado, estampación y obra gráfica original.',
+  },
+  {
+    nombre: 'Diseño de producto',
+    slug: 'diseno-producto',
+    tokenColor: 'sand' as const,
+    orden: 3,
+    resumen: 'Mobiliario, prototipado, modelismo industrial y maquetismo.',
+  },
+  {
+    nombre: 'Diseño de interiores',
+    slug: 'diseno-interiores',
+    tokenColor: 'garnet' as const,
+    orden: 4,
+    resumen: 'Proyectos de decoración, arquitectura efímera y escaparatismo.',
+  },
+  {
+    nombre: 'Diseño de moda',
+    slug: 'diseno-moda',
+    tokenColor: 'mauve' as const,
+    orden: 5,
+    resumen: 'Estilismo y modelismo de indumentaria.',
+  },
 ]
-const areas: Record<string, number> = {}
-for (const a of areasData) {
-  const doc = await payload.create({ collection: 'areas', data: a, context: ctx })
-  areas[a.slug] = doc.id
+
+const famBySlug: Record<string, number> = {}
+for (const fam of familiasData) {
+  const created = await payload.create({ collection: 'familias', data: fam, context: ctx })
+  famBySlug[fam.slug] = created.id
 }
 
-const categorias: Record<string, number> = {}
-for (const nombre of [
-  'Noticias', 'Proyectos', 'Escuela', 'Actividades', 'Eventos',
-  'Talleres', 'Conferencias', 'Exposiciones', 'Premios de alumnos',
-]) {
-  const doc = await payload.create({ collection: 'categorias', data: { nombre, slug: slugify(nombre) }, context: ctx })
-  categorias[doc.slug] = doc.id
+/* -------- Teaching Departments (5 specialty + 6 transversal) -------- */
+const departamentosData = [
+  { nombre: 'Comunicación gráfica y audiovisual', slug: 'depto-comunicacion-grafica', tipo: 'especialidad-artistica' as const, orden: 1, familiaVinculada: famBySlug['comunicacion-grafica'] },
+  { nombre: 'Artes del libro', slug: 'depto-artes-del-libro', tipo: 'especialidad-artistica' as const, orden: 2, familiaVinculada: famBySlug['artes-del-libro'] },
+  { nombre: 'Diseño de producto', slug: 'depto-diseno-producto', tipo: 'especialidad-artistica' as const, orden: 3, familiaVinculada: famBySlug['diseno-producto'] },
+  { nombre: 'Diseño de interiores', slug: 'depto-diseno-interiores', tipo: 'especialidad-artistica' as const, orden: 4, familiaVinculada: famBySlug['diseno-interiores'] },
+  { nombre: 'Diseño de moda', slug: 'depto-diseno-moda', tipo: 'especialidad-artistica' as const, orden: 5, familiaVinculada: famBySlug['diseno-moda'] },
+  { nombre: 'Formación y orientación laboral (FOL)', slug: 'depto-fol', tipo: 'transversal-troncal' as const, orden: 6 },
+  { nombre: 'Idiomas', slug: 'depto-idiomas', tipo: 'transversal-troncal' as const, orden: 7 },
+  { nombre: 'Historia del arte y del diseño', slug: 'depto-historia', tipo: 'transversal-troncal' as const, orden: 8 },
+  { nombre: 'Dibujo y expresión plástica', slug: 'depto-dibujo', tipo: 'transversal-troncal' as const, orden: 9 },
+  { nombre: 'Medios informáticos', slug: 'depto-medios-informaticos', tipo: 'transversal-troncal' as const, orden: 10 },
+  { nombre: 'Relaciones internacionales y movilidad', slug: 'internacionalizacion', tipo: 'coordinacion' as const, orden: 11 },
+]
+for (const dep of departamentosData) {
+  await payload.create({ collection: 'departamentos', data: dep, context: ctx })
 }
 
-const blogs: Record<string, number> = {}
-for (const b of [
-  { nombre: 'General', slug: 'general' },
-  { nombre: 'Gráfico', slug: 'grafico', area: areas.grafico },
-  { nombre: 'Industrial', slug: 'industrial', area: areas.industrial },
-  { nombre: 'Interiores', slug: 'interiores', area: areas.interiores },
-  { nombre: 'Moda', slug: 'moda', area: areas.moda },
-  { nombre: 'Internacional', slug: 'internacional' },
-  { nombre: 'Alumnos', slug: 'alumnos' },
-]) {
-  const doc = await payload.create({ collection: 'blogs', data: b, context: ctx })
-  blogs[b.slug] = doc.id
-}
-
+/* -------- Current Academic Year & Globals -------- */
 const curso = await payload.create({
   collection: 'cursos-academicos',
-  data: { nombre: '2026-27', inicio: '2026-09-01', fin: '2027-06-30' },
+  data: { nombre: '2026-27', inicio: '2026-09-01', fin: '2027-06-30', estado: 'vigente' },
   context: ctx,
 })
+
+await payload.updateGlobal({
+  slug: 'estructura-horaria',
+  data: {
+    tramosManana: DEFAULT_TRAMOS_MANANA,
+    tramosTarde: DEFAULT_TRAMOS_TARDE,
+  },
+  context: ctx,
+})
+
 await payload.updateGlobal({
   slug: 'ajustes',
   data: {
     cursoVigente: curso.id,
-    horarioSecretaria: 'Lunes a viernes, 10:00–13:00',
+    horarioSecretaria: 'Lunes a viernes, de 08:15 a 21:15 h',
     emails: {
       secretaria: 'escuela@artediez.es',
       jefatura: 'jefaturadeestudios@artediez.es',
@@ -113,93 +141,5 @@ await payload.updateGlobal({
   context: ctx,
 })
 
-/* -------- Sample content -------- */
-const ciclo = await payload.create({
-  collection: 'ciclos',
-  data: {
-    nombre: 'Ilustración',
-    slug: 'ilustracion',
-    area: areas.grafico,
-    nivel: 'superior',
-    duracionHoras: 2000,
-    titulacion: 'Técnico Superior de Artes Plásticas y Diseño en Ilustración',
-    resumen: 'Ciclo formativo de grado superior de la familia de Comunicación Gráfica y Audiovisual.',
-    descripcion: richText('Contenido de ejemplo. Sustituir por el texto real del ciclo.'),
-    modulos: [
-      { nombre: 'Dibujo aplicado a la ilustración', curso: '1', horas: 150 },
-      { nombre: 'Técnicas de expresión gráfica', curso: '1', horas: 125 },
-      { nombre: 'Proyectos de ilustración', curso: '2', horas: 200 },
-    ],
-    salidas: [{ texto: 'Ilustrador/a editorial' }, { texto: 'Ilustrador/a publicitario/a' }],
-    _status: 'published',
-  },
-  context: ctx,
-})
-
-await payload.create({
-  collection: 'posts',
-  data: {
-    titulo: 'Bienvenida al curso 2026-27',
-    slug: 'bienvenida-curso-2026-27',
-    extracto: 'Post de ejemplo creado por el seed.',
-    contenido: richText('Este es un post de ejemplo.', 'Edítalo o bórralo desde el panel.'),
-    blog: blogs.general,
-    categorias: [categorias.noticias, categorias.escuela],
-    areas: [areas.grafico],
-    ciclos: [ciclo.id],
-    publishedAt: new Date().toISOString(),
-    _status: 'published',
-  },
-  context: ctx,
-})
-
-await payload.create({
-  collection: 'tramites',
-  data: {
-    titulo: 'Anulación de matrícula',
-    slug: 'anular-matricula',
-    categoria: 'matricula',
-    orden: 10,
-    resumen: 'Cómo solicitar la anulación de matrícula y en qué plazos.',
-    destinatarios: 'Alumnado matriculado en el curso vigente.',
-    plazos: [{ descripcion: 'Plazo ordinario', inicio: '2027-01-15', fin: '2027-04-30' }],
-    _status: 'published',
-  },
-  context: ctx,
-})
-
-const iso = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10)
-await payload.create({
-  collection: 'tramites',
-  data: {
-    titulo: 'Solicitud de título',
-    slug: 'solicitar-titulos',
-    categoria: 'titulos-certificados',
-    orden: 20,
-    resumen: 'Solicitud del título de Técnico Superior al finalizar los estudios.',
-    plazos: [
-      { descripcion: 'Convocatoria de diciembre', inicio: iso(-10), fin: iso(20) },
-      { descripcion: 'Convocatoria de enero', inicio: iso(25), fin: iso(45) },
-    ],
-    _status: 'published',
-  },
-  context: ctx,
-})
-
-await payload.create({
-  collection: 'pages',
-  data: {
-    titulo: 'La escuela',
-    slug: 'la-escuela',
-    layout: [
-      { blockType: 'hero', titulo: 'Escuela de Arte Número Diez', subtitulo: 'Página de ejemplo' },
-      { blockType: 'textoRico', contenido: richText('Contenido de ejemplo de una página por bloques.') },
-      { blockType: 'listaPosts', titulo: 'Últimas noticias', limite: 3 },
-    ],
-    _status: 'published',
-  },
-  context: ctx,
-})
-
-payload.logger.info('Seed completado.')
+payload.logger.info('Seed base IA v1.5 completado.')
 process.exit(0)

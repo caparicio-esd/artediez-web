@@ -5,9 +5,6 @@ import { formatRole } from '../labels'
 import { EditorialCharts, type BlogSlice, type EditorialChartData } from './Charts'
 import './index.scss'
 
-/* ------------------------------------------------------------------ helpers */
-
-/** A label from the config: plain string, or one per language. */
 const text = (v: unknown, fallback: string): string =>
   typeof v === 'string'
     ? v
@@ -64,56 +61,46 @@ const fmtFullDate = (iso: string) =>
 const fmtNumber = (n: number) => new Intl.NumberFormat('es-ES').format(n)
 
 const LABELS: Partial<Record<CollectionSlug, string>> = {
-  posts: 'Noticia',
-  pages: 'Página',
-  ciclos: 'Ciclo',
-  proyectos: 'Proyecto',
+  'programas-reglados': 'Ciclo',
+  modulos: 'Asignatura',
+  'guias-docentes': 'Guía docente',
+  'grupos-horarios': 'Horario',
   tramites: 'Trámite',
+  avisos: 'Tablón',
+  actualidad: 'Actualidad',
+  publicaciones: 'Publicación',
+  proyectos: 'Proyecto',
+  partners: 'Partner',
+  pages: 'Página',
+  'capitulos-historia': 'Historia',
   documentos: 'Documento',
 }
 
-/** Curated light/dark swatch pairs for blogs without an area colour and dark-mode lifts. */
-const BLOG_PALETTE: Record<string, [light: string, dark: string]> = {
-  general: ['#1d6fb8', '#56aaf0'],
-  internacional: ['#29335c', '#6b84cf'],
-  alumnos: ['#7c63a8', '#a88ee0'],
-}
-
-const DARK_COLOR_LIFT: Record<string, string> = {
-  '#29335c': '#6b84cf',
-  '#e4572e': '#f06e48',
-  '#f3a712': '#f7b838',
-  '#669bbc': '#7eb4d4',
-  '#a8c686': '#b6d494',
-}
-
-const FALLBACK_SWATCHES: [string, string][] = [
-  ['#2a9d8f', '#4ec4b5'],
-  ['#64748b', '#94a3b8'],
-  ['#c05621', '#ed8936'],
-  ['#4f46e5', '#818cf8'],
+const SLICE_DEFS: {
+  key: string
+  slug: CollectionSlug
+  tipo?: string
+  label: string
+  color: string
+  darkColor: string
+}[] = [
+  { key: 'proyectos', slug: 'proyectos', label: 'Proyectos de estudiantes', color: '#d97706', darkColor: '#fbbf24' },
+  { key: 'act-noticias', slug: 'actualidad', tipo: 'noticias', label: 'Actualidad · Noticias', color: '#e4572e', darkColor: '#fb923c' },
+  { key: 'act-actividades', slug: 'actualidad', tipo: 'actividades', label: 'Actualidad · Actividades', color: '#be185d', darkColor: '#f472b6' },
+  { key: 'act-expos', slug: 'actualidad', tipo: 'exposiciones', label: 'Actualidad · Exposiciones', color: '#2563eb', darkColor: '#60a5fa' },
+  { key: 'act-premios', slug: 'actualidad', tipo: 'convocatorias-y-premios', label: 'Actualidad · Convocatorias y premios', color: '#7c3aed', darkColor: '#a78bfa' },
+  { key: 'avisos', slug: 'avisos', label: 'Tablón (Secretaría y Jefatura)', color: '#0d9488', darkColor: '#2dd4bf' },
 ]
 
-const blogColors = (slug: string, areaColor: string | null | undefined, idx: number) => {
-  if (areaColor) {
-    const clean = areaColor.trim()
-    return { color: clean, darkColor: DARK_COLOR_LIFT[clean.toLowerCase()] ?? clean }
-  }
-  const preset = BLOG_PALETTE[slug] ?? FALLBACK_SWATCHES[idx % FALLBACK_SWATCHES.length]
-  return { color: preset[0], darkColor: preset[1] }
-}
-
-type Plazo = {
+type PlazoTramite = {
   tramite: string
   id: number
-  descripcion: string
-  inicio: string
-  fin: string
+  supuesto: string
+  textoPlazo: string
+  inicio?: string | null
+  fin?: string | null
   abierto: boolean
-  progreso: number
 }
-
-/* ------------------------------------------------------------------ component */
 
 export async function Dashboard({ payload, user: rawUser, permissions }: ServerProps) {
   const user = rawUser as unknown as User | undefined
@@ -122,7 +109,6 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
   const admin = payload.config.routes.admin
   const now = new Date()
   const nowMs = now.getTime()
-  const weekAgo = new Date(nowMs - 7 * DAY).toISOString()
   const canRead = (slug: CollectionSlug) => Boolean(permissions?.collections?.[slug]?.read)
   const q = { user, overrideAccess: false } as const
 
@@ -131,17 +117,17 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
     where?: Parameters<typeof payload.count>[0]['where'],
   ) => (canRead(slug) ? (await payload.count({ collection: slug, where, ...q })).totalDocs : null)
 
-  /* ---- metrics ---- */
-  const [publicadas, borradores, ciclos, envios, candidaturas, documentos] = await Promise.all([
-    count('posts', { _status: { equals: 'published' } }),
-    count('posts', { _status: { equals: 'draft' } }),
-    count('ciclos', { _status: { equals: 'published' } }),
-    count('form-submissions', { createdAt: { greater_than: weekAgo } }),
-    count('candidaturas', { createdAt: { greater_than: weekAgo } }),
-    count('documentos'),
+  /* ---- top KPI metrics ---- */
+  const [nCiclos, nModulos, nProyectos, nActualidad, nTramites, nAvisos] = await Promise.all([
+    count('programas-reglados', { _status: { equals: 'published' } }),
+    count('modulos'),
+    count('proyectos', { _status: { equals: 'published' } }),
+    count('actualidad', { _status: { equals: 'published' } }),
+    count('tramites', { _status: { equals: 'published' } }),
+    count('avisos', { _status: { equals: 'published' } }),
   ])
 
-  /* ---- catalogue: every collection and global, grouped like the sidebar ---- */
+  /* ---- catalogue: every collection and global grouped by domain ---- */
   const groups = new Map<string, CatalogItem[]>()
   const push = (group: unknown, item: CatalogItem) => {
     const g = text(group, 'Otros')
@@ -191,7 +177,6 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
       }),
   ])
 
-  // Preserve the sidebar's order: groups and items as declared in payload.config.ts
   const order = [
     ...payload.config.collections.map((c) => c.slug),
     ...payload.config.globals.map((g) => `global-${g.slug}`),
@@ -208,58 +193,62 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
     }))
   const totalSections = catalog.reduce((sum, g) => sum + g.items.length, 0)
 
-  /* ---- procedure deadlines (open now or opening within 30 days) ---- */
-  let plazos: Plazo[] = []
+  /* ---- open-deadline procedures («En estas fechas · Trámites con plazo abierto») ---- */
+  let plazosTramites: PlazoTramite[] = []
   if (canRead('tramites')) {
     const { docs } = await payload.find({
       collection: 'tramites',
       where: { _status: { equals: 'published' } },
-      limit: 200,
+      limit: 30,
+      sort: 'orden',
       depth: 0,
-      select: { titulo: true, plazos: true },
       ...q,
     })
-    plazos = docs
-      .flatMap((t) =>
-        (t.plazos ?? []).map((p) => {
-          const ini = new Date(p.inicio).getTime()
-          const fin = new Date(p.fin).getTime() + DAY - 1
+    plazosTramites = docs
+      .flatMap((tr) =>
+        (tr.plazos ?? []).map((p) => {
+          const ini = p.inicio ? new Date(p.inicio).getTime() : null
+          const fin = p.fin ? new Date(p.fin).getTime() + DAY - 1 : null
+          const abierto = Boolean(ini && fin && ini <= nowMs && nowMs <= fin)
           return {
-            tramite: t.titulo,
-            id: t.id,
-            descripcion: p.descripcion,
+            tramite: tr.titulo,
+            id: tr.id,
+            supuesto: p.supuesto,
+            textoPlazo: p.textoPlazo,
             inicio: p.inicio,
             fin: p.fin,
-            abierto: ini <= nowMs && nowMs <= fin,
-            progreso: Math.min(100, Math.max(0, ((nowMs - ini) / (fin - ini)) * 100)),
-            _ini: ini,
-            _fin: fin,
+            abierto,
           }
         }),
       )
-      .filter((p) => p._fin >= nowMs && p._ini <= nowMs + 30 * DAY)
-      .sort((a, b) => Number(b.abierto) - Number(a.abierto) || a._fin - b._fin)
+      .sort((a, b) => Number(b.abierto) - Number(a.abierto))
       .slice(0, 6)
   }
 
-  /* ---- pending drafts ---- */
-  const drafts = canRead('posts')
+  /* ---- syllabi workflow queue ---- */
+  const guiasPendientes = canRead('guias-docentes')
     ? (
         await payload.find({
-          collection: 'posts',
-          where: { _status: { equals: 'draft' } },
+          collection: 'guias-docentes',
+          where: { estadoFlujo: { in: ['borrador', 'en-revision-departamento', 'devuelta-correccion'] } },
           sort: '-updatedAt',
-          limit: 5,
-          depth: 1,
-          select: { titulo: true, updatedAt: true, autor: true, blog: true },
+          limit: 6,
+          depth: 0,
           ...q,
         })
       ).docs
     : []
 
-  /* ---- recent activity ---- */
+  /* ---- recent activity across IA v1.5 domains ---- */
   const feedSlugs = (
-    ['posts', 'pages', 'ciclos', 'proyectos', 'tramites', 'documentos'] as const
+    [
+      'avisos',
+      'actualidad',
+      'proyectos',
+      'programas-reglados',
+      'tramites',
+      'pages',
+    ] as const
   ).filter(canRead)
   const feed = (
     await Promise.all(
@@ -267,7 +256,7 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
         const { docs } = await payload.find({
           collection: slug,
           sort: '-updatedAt',
-          limit: 5,
+          limit: 4,
           depth: 0,
           ...q,
         })
@@ -277,13 +266,12 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
             updatedAt: string
             titulo?: string
             nombre?: string
-            filename?: string
             _status?: string
           }
           return {
             slug,
             id: doc.id,
-            title: doc.titulo ?? doc.nombre ?? doc.filename ?? `#${doc.id}`,
+            title: doc.titulo ?? doc.nombre ?? `#${doc.id}`,
             updatedAt: doc.updatedAt,
             status: doc._status,
           }
@@ -295,63 +283,43 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, 8)
 
-  /* ---- editorial analytics (published posts by year, month and blog) ---- */
+  /* ---- multi-domain historical analytics (Actualidad 4 types + Proyectos + Tablón) ---- */
   let chartData: EditorialChartData | null = null
-  if (canRead('posts')) {
-    const [postsRes, blogsRes] = await Promise.all([
-      payload.find({
-        collection: 'posts',
-        where: { _status: { equals: 'published' } },
-        limit: 5000,
-        pagination: false,
-        depth: 0,
-        select: { publishedAt: true, createdAt: true, blog: true },
-        ...q,
+  const readableSlugs = Array.from(new Set(SLICE_DEFS.map((s) => s.slug))).filter(canRead)
+  if (readableSlugs.length > 0) {
+    const docsBySlug = new Map<CollectionSlug, Record<string, unknown>[]>()
+    await Promise.all(
+      readableSlugs.map(async (slug) => {
+        const res = await payload.find({
+          collection: slug,
+          limit: 2000,
+          pagination: false,
+          depth: 0,
+          ...q,
+        })
+        docsBySlug.set(slug, res.docs as unknown as Record<string, unknown>[])
       }),
-      canRead('blogs')
-        ? payload.find({
-            collection: 'blogs',
-            limit: 50,
-            depth: 1,
-            select: { nombre: true, slug: true, area: true },
-            ...q,
-          })
-        : Promise.resolve({ docs: [] }),
-    ])
+    )
 
-    const blogMeta = new Map<
-      string,
-      { id: number | string; slug: string; label: string; color: string; darkColor: string }
-    >()
-    blogsRes.docs.forEach((b, i) => {
-      const areaColor = typeof b.area === 'object' && b.area ? b.area.color : null
-      const { color, darkColor } = blogColors(b.slug, areaColor, i)
-      blogMeta.set(String(b.id), {
-        id: b.id,
-        slug: b.slug,
-        label: b.nombre,
-        color,
-        darkColor,
-      })
-    })
-
-    const parsed: { year: number; month: number; blogKey: string }[] = []
+    const parsed: { year: number; month: number; key: string }[] = []
     let minYear = Infinity
     let maxYear = -Infinity
 
-    for (const p of postsRes.docs) {
-      const iso = p.publishedAt ?? p.createdAt
-      if (!iso) continue
-      const dt = new Date(iso)
-      if (Number.isNaN(dt.getTime())) continue
-      const year = dt.getUTCFullYear()
-      const month = dt.getUTCMonth()
-      if (year < minYear) minYear = year
-      if (year > maxYear) maxYear = year
-      const rawBlog = p.blog
-      const blogKey =
-        rawBlog && typeof rawBlog === 'object' ? String(rawBlog.id) : String(rawBlog ?? 'otros')
-      parsed.push({ year, month, blogKey })
+    for (const def of SLICE_DEFS) {
+      const docs = docsBySlug.get(def.slug) ?? []
+      for (const d of docs) {
+        if (def.tipo && d.tipo !== def.tipo) continue
+        const iso = (d.publishedAt as string | undefined) ?? (d.createdAt as string | undefined)
+        if (!iso) continue
+        const dt = new Date(iso)
+        if (Number.isNaN(dt.getTime())) continue
+        const year = dt.getUTCFullYear()
+        if (year < 2010 || year > 2035) continue
+        const month = dt.getUTCMonth()
+        if (year < minYear) minYear = year
+        if (year > maxYear) maxYear = year
+        parsed.push({ year, month, key: def.key })
+      }
     }
 
     if (parsed.length > 0 && Number.isFinite(minYear) && Number.isFinite(maxYear)) {
@@ -361,29 +329,29 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
       const byMonth = new Array<number>(12).fill(0)
       const sliceMap = new Map<string, BlogSlice>()
 
+      for (const def of SLICE_DEFS) {
+        sliceMap.set(def.key, {
+          id: def.key,
+          slug: def.slug,
+          label: def.label,
+          color: def.color,
+          darkColor: def.darkColor,
+          count: 0,
+          byYear: new Array<number>(years.length).fill(0),
+          byMonth: new Array<number>(12).fill(0),
+        })
+      }
+
       for (const item of parsed) {
         const yi = item.year - minYear
         byYear[yi] += 1
         byMonth[item.month] += 1
-
-        let slice = sliceMap.get(item.blogKey)
-        if (!slice) {
-          const meta = blogMeta.get(item.blogKey)
-          slice = {
-            id: meta?.id ?? item.blogKey,
-            slug: meta?.slug ?? item.blogKey,
-            label: meta?.label ?? 'Otros',
-            color: meta?.color ?? '#64748b',
-            darkColor: meta?.darkColor ?? '#94a3b8',
-            count: 0,
-            byYear: new Array<number>(years.length).fill(0),
-            byMonth: new Array<number>(12).fill(0),
-          }
-          sliceMap.set(item.blogKey, slice)
+        const slice = sliceMap.get(item.key)
+        if (slice) {
+          slice.count += 1
+          slice.byYear[yi] += 1
+          slice.byMonth[item.month] += 1
         }
-        slice.count += 1
-        slice.byYear[yi] += 1
-        slice.byMonth[item.month] += 1
       }
 
       chartData = {
@@ -391,33 +359,33 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
         years,
         byYear,
         byMonth,
-        blogs: [...sliceMap.values()].sort((a, b) => b.count - a.count),
+        blogs: [...sliceMap.values()].filter((x) => x.count > 0).sort((a, b) => b.count - a.count),
       }
     }
   }
 
-  /* ---- courses per area ---- */
-  const areas = canRead('areas')
+  /* ---- 5 Familias de estudios (01..05) ---- */
+  const familias = canRead('familias')
     ? (
         await payload.find({
-          collection: 'areas',
-          limit: 20,
+          collection: 'familias',
+          limit: 10,
           depth: 0,
-          sort: 'nombre',
-          select: { nombre: true, color: true, slug: true },
+          sort: 'orden',
           ...q,
         })
       ).docs
     : []
-  const ciclosPorArea = canRead('ciclos')
-    ? await Promise.all(areas.map((a) => count('ciclos', { area: { equals: a.id } })))
+  const ciclosPorFamilia = canRead('programas-reglados')
+    ? await Promise.all(familias.map((f) => count('programas-reglados', { familia: { equals: f.id } })))
     : []
-  const areaCounts = ciclosPorArea.map((c) => c ?? 0)
-  const totalAreaCiclos = areaCounts.reduce((a, b) => a + b, 0)
-  const maxAreaCiclos = Math.max(1, ...areaCounts)
+  const famCounts = ciclosPorFamilia.map((c) => c ?? 0)
+  const totalFamCiclos = famCounts.reduce((a, b) => a + b, 0)
+  const maxFamCiclos = Math.max(1, ...famCounts)
 
-  const ajustes = await payload.findGlobal({ slug: 'ajustes', depth: 1 })
-  const curso = typeof ajustes.cursoVigente === 'object' ? ajustes.cursoVigente?.nombre : null
+  const ajustes = await payload.findGlobal({ slug: 'ajustes', depth: 1 }).catch(() => null)
+  const curso =
+    ajustes && typeof ajustes.cursoVigente === 'object' ? ajustes.cursoVigente?.nombre : null
 
   const nombre = user.nombre?.split(' ')[0] || user.email.split('@')[0]
   const fechaRaw = new Intl.DateTimeFormat('es-ES', {
@@ -430,75 +398,73 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
 
   const stats = [
     {
-      icon: 'posts',
-      label: 'Noticias publicadas',
-      value: publicadas,
-      href: `${admin}/collections/posts?where[_status][equals]=published`,
+      icon: 'ciclos',
+      label: 'Estudios (14 ciclos)',
+      value: nCiclos,
+      href: `${admin}/collections/programas-reglados`,
       tone: 'default' as const,
     },
     {
-      icon: 'draft',
-      label: 'Borradores',
-      value: borradores,
-      href: `${admin}/collections/posts?where[_status][equals]=draft`,
-      tone: (borradores ?? 0) > 0 ? ('warn' as const) : ('default' as const),
+      icon: 'grid',
+      label: 'Asignaturas / Módulos',
+      value: nModulos,
+      href: `${admin}/collections/modulos`,
+      tone: 'default' as const,
     },
     {
-      icon: 'ciclos',
-      label: 'Ciclos publicados',
-      value: ciclos,
-      href: `${admin}/collections/ciclos`,
+      icon: 'clock',
+      label: 'Acceso y trámites',
+      value: nTramites,
+      href: `${admin}/collections/tramites`,
       tone: 'default' as const,
     },
     {
       icon: 'documentos',
-      label: 'Documentos',
-      value: documentos,
-      href: `${admin}/collections/documentos`,
+      label: 'Avisos del Tablón',
+      value: nAvisos,
+      href: `${admin}/collections/avisos`,
       tone: 'default' as const,
     },
     {
-      icon: 'form-submissions',
-      label: 'Envíos · 7 d',
-      title: 'Envíos de formularios en los últimos 7 días',
-      value: envios,
-      href: `${admin}/collections/form-submissions`,
-      tone: (envios ?? 0) > 0 ? ('info' as const) : ('default' as const),
+      icon: 'activity',
+      label: 'Actualidad (4 tipos)',
+      value: nActualidad,
+      href: `${admin}/collections/actualidad`,
+      tone: 'default' as const,
     },
     {
-      icon: 'candidaturas',
-      label: 'Candidaturas · 7 d',
-      title: 'Candidaturas recibidas en los últimos 7 días',
-      value: candidaturas,
-      href: `${admin}/collections/candidaturas`,
-      tone: (candidaturas ?? 0) > 0 ? ('info' as const) : ('default' as const),
+      icon: 'posts',
+      label: 'Proyectos estudiantes',
+      value: nProyectos,
+      href: `${admin}/collections/proyectos`,
+      tone: 'default' as const,
     },
   ].filter((s): s is typeof s & { value: number } => s.value !== null)
 
   const actions = [
-    canRead('posts') &&
-      permissions?.collections?.posts?.create && {
+    canRead('avisos') &&
+      permissions?.collections?.avisos?.create && {
         icon: 'plus',
-        label: 'Nueva noticia',
-        href: `${admin}/collections/posts/create`,
+        label: 'Nuevo aviso del Tablón',
+        href: `${admin}/collections/avisos/create`,
+      },
+    canRead('actualidad') &&
+      permissions?.collections?.actualidad?.create && {
+        icon: 'plus',
+        label: 'Nueva entrada en Actualidad',
+        href: `${admin}/collections/actualidad/create`,
+      },
+    canRead('proyectos') &&
+      permissions?.collections?.proyectos?.create && {
+        icon: 'plus',
+        label: 'Nuevo proyecto',
+        href: `${admin}/collections/proyectos/create`,
       },
     canRead('documentos') &&
       permissions?.collections?.documentos?.create && {
         icon: 'upload',
-        label: 'Subir PDF',
+        label: 'Subir PDF / impreso',
         href: `${admin}/collections/documentos/create`,
-      },
-    canRead('tramites') &&
-      permissions?.collections?.tramites?.create && {
-        icon: 'plus',
-        label: 'Nuevo trámite',
-        href: `${admin}/collections/tramites/create`,
-      },
-    canRead('pages') &&
-      permissions?.collections?.pages?.create && {
-        icon: 'plus',
-        label: 'Nueva página',
-        href: `${admin}/collections/pages/create`,
       },
   ].filter(Boolean) as { icon: string; label: string; href: string }[]
 
@@ -507,7 +473,7 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
       {/* ---------------- HEADER ---------------- */}
       <header className="adz-head">
         <div className="adz-head__intro">
-          <h1 className="adz-head__title">Panel de control</h1>
+          <h1 className="adz-head__title">Panel de control · Arquitectura IA v1.5</h1>
           <p className="adz-head__meta">
             <span>{fecha}</span>
             <span>
@@ -532,8 +498,8 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
               {a.label}
             </Link>
           ))}
-          <a href="/" target="_blank" rel="noreferrer" className="adz-btn adz-btn--ghost">
-            Ver la web
+          <a href="/next-ui" target="_blank" rel="noreferrer" className="adz-btn adz-btn--ghost">
+            Explorador IA (/next-ui)
             <span className="adz-ico adz-ico--external" aria-hidden />
           </a>
         </div>
@@ -550,7 +516,6 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
             <Link
               key={s.label}
               href={s.href}
-              title={s.title ?? s.label}
               className={`adz-stat${s.tone !== 'default' ? ` adz-stat--${s.tone}` : ''}`}
             >
               <div className="adz-stat__top">
@@ -570,7 +535,7 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
         </section>
       )}
 
-      {/* ---------------- EDITORIAL ANALYTICS ---------------- */}
+      {/* ---------------- ANALYTICS ---------------- */}
       {chartData && <EditorialCharts data={chartData} adminRoute={admin} />}
 
       {/* ---------------- OPERATIONAL PANELS ---------------- */}
@@ -580,21 +545,25 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
             <header className="adz-panel__head">
               <h2>
                 <span className="adz-ico adz-ico--clock" aria-hidden />
-                Plazos de Secretaría
-                {plazos.length > 0 && <span className="adz-count-pill">{plazos.length}</span>}
+                Trámites y plazos configurados
+                {plazosTramites.filter((p) => p.abierto).length > 0 && (
+                  <span className="adz-count-pill">
+                    {plazosTramites.filter((p) => p.abierto).length} abiertos
+                  </span>
+                )}
               </h2>
               <Link href={`${admin}/collections/tramites`}>Ver trámites →</Link>
             </header>
-            {plazos.length === 0 ? (
+            {plazosTramites.length === 0 ? (
               <div className="adz-empty">
                 <span className="adz-empty__icon" aria-hidden>
                   <span className="adz-ico adz-ico--clock" />
                 </span>
-                <span>Sin plazos abiertos ni previstos en los próximos 30 días.</span>
+                <span>Sin plazos configurados en trámites.</span>
               </div>
             ) : (
               <ul className="adz-plazos">
-                {plazos.map((p, i) => (
+                {plazosTramites.map((p, i) => (
                   <li key={`${p.id}-${i}`}>
                     <Link href={`${admin}/collections/tramites/${p.id}`} className="adz-plazo">
                       <div className="adz-plazo__top">
@@ -602,17 +571,12 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
                         <span
                           className={`adz-badge ${p.abierto ? 'adz-badge--open' : 'adz-badge--soon'}`}
                         >
-                          {p.abierto ? 'Abierto' : `Abre ${fmtDate(p.inicio)}`}
+                          {p.abierto ? 'Plazo abierto' : p.inicio ? fmtDate(p.inicio) : 'Anual'}
                         </span>
                       </div>
                       <div className="adz-plazo__sub">
-                        {p.descripcion} · hasta {fmtDate(p.fin)}
+                        {p.supuesto} · {p.textoPlazo}
                       </div>
-                      {p.abierto && (
-                        <div className="adz-bar">
-                          <span style={{ width: `${p.progreso}%` }} />
-                        </div>
-                      )}
                     </Link>
                   </li>
                 ))}
@@ -621,43 +585,36 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
           </article>
         )}
 
-        {canRead('posts') && (
+        {canRead('guias-docentes') && (
           <article className="adz-panel">
             <header className="adz-panel__head">
               <h2>
                 <span className="adz-ico adz-ico--draft" aria-hidden />
-                Borradores pendientes
-                {drafts.length > 0 && (
-                  <span className="adz-count-pill adz-count-pill--warn">{drafts.length}</span>
+                Guías docentes en flujo
+                {guiasPendientes.length > 0 && (
+                  <span className="adz-count-pill adz-count-pill--warn">{guiasPendientes.length}</span>
                 )}
               </h2>
-              <Link href={`${admin}/collections/posts?where[_status][equals]=draft`}>
-                Ver todos →
-              </Link>
+              <Link href={`${admin}/collections/guias-docentes`}>Ver todas →</Link>
             </header>
-            {drafts.length === 0 ? (
+            {guiasPendientes.length === 0 ? (
               <div className="adz-empty">
                 <span className="adz-empty__icon adz-empty__icon--ok" aria-hidden>
                   <span className="adz-ico adz-ico--check" />
                 </span>
-                <span>Todo al día: no hay borradores pendientes de publicación.</span>
+                <span>No hay guías pendientes de validación.</span>
               </div>
             ) : (
               <ul className="adz-list">
-                {drafts.map((d) => (
-                  <li key={d.id}>
-                    <Link href={`${admin}/collections/posts/${d.id}`}>
+                {guiasPendientes.map((g) => (
+                  <li key={g.id}>
+                    <Link href={`${admin}/collections/guias-docentes/${g.id}`}>
                       <div className="adz-list__main">
-                        <span className="adz-list__title">{d.titulo}</span>
-                        <span className="adz-list__meta">
-                          {typeof d.autor === 'object' && d.autor
-                            ? (d.autor.nombre ?? d.autor.email)
-                            : 'Sin autor'}
-                          {typeof d.blog === 'object' && d.blog ? ` · ${d.blog.nombre}` : ''}
-                        </span>
+                        <span className="adz-list__title">{g.tituloGuia ?? `Guía #${g.id}`}</span>
+                        <span className="adz-list__meta">{g.estadoFlujo}</span>
                       </div>
-                      <span className="adz-list__time" title={fmtFullDate(d.updatedAt)}>
-                        {relative(d.updatedAt, nowMs)}
+                      <span className="adz-list__time" title={fmtFullDate(g.updatedAt)}>
+                        {relative(g.updatedAt, nowMs)}
                       </span>
                     </Link>
                   </li>
@@ -673,16 +630,10 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
               <span className="adz-ico adz-ico--activity" aria-hidden />
               Actividad reciente
             </h2>
-            {feed.length > 0 && (
-              <span className="adz-panel__hint">Últimos {feed.length} cambios</span>
-            )}
           </header>
           {feed.length === 0 ? (
             <div className="adz-empty">
-              <span className="adz-empty__icon" aria-hidden>
-                <span className="adz-ico adz-ico--activity" />
-              </span>
-              <span>Todavía no se ha registrado actividad en el panel.</span>
+              <span>Sin actividad reciente.</span>
             </div>
           ) : (
             <ul className="adz-feed">
@@ -691,7 +642,7 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
                   <Link href={`${admin}/collections/${f.slug}/${f.id}`}>
                     <span className="adz-feed__kind">
                       <span className={`adz-dot adz-dot--${f.slug}`} aria-hidden />
-                      {LABELS[f.slug]}
+                      {LABELS[f.slug] ?? f.slug}
                     </span>
                     <span className="adz-feed__title">{f.title}</span>
                     {f.status === 'draft' && (
@@ -707,30 +658,30 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
           )}
         </article>
 
-        {areas.length > 0 && (
+        {familias.length > 0 && (
           <article className="adz-panel adz-panel--wide">
             <header className="adz-panel__head">
               <h2>
                 <span className="adz-ico adz-ico--areas" aria-hidden />
-                Oferta por áreas
-                <span className="adz-count-pill">{totalAreaCiclos}</span>
+                Cinco familias profesionales (01..05)
+                <span className="adz-count-pill">{totalFamCiclos} ciclos</span>
               </h2>
-              <Link href={`${admin}/collections/ciclos`}>Ver ciclos →</Link>
+              <Link href={`${admin}/collections/programas-reglados`}>Ver ciclos →</Link>
             </header>
             <div className="adz-areas">
-              {areas.map((a, i) => {
-                const n = areaCounts[i] ?? 0
-                const pct = n > 0 ? Math.max(8, Math.round((n / maxAreaCiclos) * 100)) : 0
+              {familias.map((f, i) => {
+                const n = famCounts[i] ?? 0
+                const pct = n > 0 ? Math.max(12, Math.round((n / maxFamCiclos) * 100)) : 0
                 return (
                   <Link
-                    key={a.id}
-                    href={`${admin}/collections/ciclos?where[area][equals]=${a.id}`}
+                    key={f.id}
+                    href={`${admin}/collections/programas-reglados?where[familia][equals]=${f.id}`}
                     className="adz-area"
-                    style={{ ['--area' as string]: a.color ?? 'var(--theme-elevation-400)' }}
+                    style={{ ['--area' as string]: f.color ?? '#ff9f8a' }}
                   >
                     <div className="adz-area__top">
                       <span className="adz-area__swatch" aria-hidden />
-                      <span className="adz-area__name">{a.nombre}</span>
+                      <span className="adz-area__name">{f.nombre}</span>
                       <span className="adz-area__count">{n}</span>
                     </div>
                     <div className="adz-area__meter" aria-hidden>
@@ -745,14 +696,14 @@ export async function Dashboard({ payload, user: rawUser, permissions }: ServerP
       </section>
 
       {/* ---------------- CATALOGUE ---------------- */}
-      <section className="adz-catalog-wrap" aria-label="Catálogo de contenidos">
+      <section className="adz-catalog-wrap" aria-label="Catálogo de dominios">
         <div className="adz-section-head">
           <h2>
             <span className="adz-ico adz-ico--grid" aria-hidden />
-            Catálogo de contenidos
+            Dominios del Backend
           </h2>
           <span>
-            {catalog.length} grupos · {totalSections} secciones
+            {catalog.length} dominios · {totalSections} colecciones y globales
           </span>
         </div>
 
