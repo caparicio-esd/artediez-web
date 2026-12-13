@@ -1,10 +1,38 @@
 import type { Block } from 'payload'
+import { TIPOS_ACTUALIDAD } from '@/collections/cultura'
+import { MOMENTOS_CURSO, TIPOS_TABLON } from '@/collections/secretaria'
+import { TIPOS_DOCUMENTO } from '@/collections/uploads'
 import { linkFields } from '@/fields/link'
 
 const TextoRico: Block = {
   slug: 'textoRico',
   labels: { singular: 'Texto', plural: 'Textos' },
   fields: [{ name: 'contenido', type: 'richText', localized: true }],
+}
+
+const FichaDatos: Block = {
+  slug: 'fichaDatos',
+  dbName: 'blk_ficha',
+  labels: { singular: 'Ficha (filas etiqueta / valor)', plural: 'Fichas (etiqueta / valor)' },
+  fields: [
+    { name: 'titulo', type: 'text', localized: true },
+    {
+      name: 'filas',
+      label: 'Filas con filete (etiqueta y valor)',
+      type: 'array',
+      localized: true,
+      required: true,
+      fields: [
+        {
+          type: 'row',
+          fields: [
+            { name: 'etiqueta', label: 'Etiqueta', type: 'text', required: true, admin: { width: '35%' } },
+            { name: 'valor', label: 'Valor', type: 'text', required: true, admin: { width: '65%' } },
+          ],
+        },
+      ],
+    },
+  ],
 }
 
 const Hero: Block = {
@@ -19,7 +47,7 @@ const Hero: Block = {
 
 const ListaDocumentos: Block = {
   slug: 'listaDocumentos',
-  labels: { singular: 'Lista de documentos', plural: 'Listas de documentos' },
+  labels: { singular: 'Documentos PDF', plural: 'Listas de documentos PDF' },
   fields: [
     { name: 'titulo', type: 'text', localized: true },
     {
@@ -27,7 +55,7 @@ const ListaDocumentos: Block = {
       type: 'radio',
       defaultValue: 'filtro',
       options: [
-        { label: 'Por filtro', value: 'filtro' },
+        { label: 'Por filtro automático', value: 'filtro' },
         { label: 'Selección manual', value: 'manual' },
       ],
     },
@@ -45,11 +73,11 @@ const ListaDocumentos: Block = {
         {
           name: 'tipo',
           type: 'select',
-          options: ['institucional', 'normativa', 'formulario', 'horario', 'calendario', 'plan-estudios', 'folleto', 'protocolo'],
+          options: [...TIPOS_DOCUMENTO],
         },
         {
-          name: 'soloCursoVigente',
-          label: 'Solo curso vigente',
+          name: 'soloVigentes',
+          label: 'Solo versiones vigentes',
           type: 'checkbox',
           defaultValue: true,
         },
@@ -58,54 +86,96 @@ const ListaDocumentos: Block = {
   ],
 }
 
-const ListaPosts: Block = {
-  slug: 'listaPosts',
-  labels: { singular: 'Lista de noticias', plural: 'Listas de noticias' },
+const ListaActualidad: Block = {
+  slug: 'listaActualidad',
+  dbName: 'blk_act',
+  labels: { singular: 'Lista de Actualidad o Tablón', plural: 'Listas de Actualidad o Tablón' },
   fields: [
     { name: 'titulo', type: 'text', localized: true },
     {
       type: 'row',
       fields: [
-        { name: 'blog', type: 'relationship', relationTo: 'blogs' },
-        { name: 'categoria', type: 'relationship', relationTo: 'categorias' },
-        { name: 'area', type: 'relationship', relationTo: 'areas' },
-        { name: 'limite', type: 'number', defaultValue: 6, min: 1, max: 24 },
+        {
+          name: 'fuente',
+          label: 'Flujo',
+          type: 'select',
+          enumName: 'enum_blk_act_fuente',
+          defaultValue: 'actualidad',
+          options: [
+            { label: 'Actualidad (/actualidad)', value: 'actualidad' },
+            { label: 'Tablón (/tablon)', value: 'avisos' },
+          ],
+          admin: { width: '35%' },
+        },
+        {
+          name: 'tipoActualidad',
+          label: 'Filtrar tipo Actualidad',
+          type: 'select',
+          enumName: 'enum_blk_act_tipo',
+          options: [...TIPOS_ACTUALIDAD],
+          admin: { width: '35%', condition: (_, s) => s?.fuente !== 'avisos' },
+        },
+        {
+          name: 'tipoTablon',
+          label: 'Filtrar tipo Tablón',
+          type: 'select',
+          enumName: 'enum_blk_act_tablon',
+          options: [...TIPOS_TABLON],
+          admin: { width: '35%', condition: (_, s) => s?.fuente === 'avisos' },
+        },
+        { name: 'limite', type: 'number', defaultValue: 6, min: 1, max: 24, admin: { width: '30%' } },
+      ],
+    },
+    {
+      type: 'row',
+      fields: [
+        { name: 'familia', type: 'relationship', relationTo: 'familias', admin: { width: '50%' } },
+        {
+          name: 'soloInternacional',
+          label: 'Solo entradas de Internacional / Erasmus+',
+          type: 'checkbox',
+          defaultValue: false,
+          admin: { width: '50%', condition: (_, s) => s?.fuente !== 'avisos' },
+        },
       ],
     },
   ],
 }
 
-const ListaCiclos: Block = {
-  slug: 'listaCiclos',
+const ListaProgramas: Block = {
+  slug: 'listaProgramas',
   labels: { singular: 'Lista de ciclos', plural: 'Listas de ciclos' },
   fields: [
     { name: 'titulo', type: 'text', localized: true },
-    { name: 'area', type: 'relationship', relationTo: 'areas' },
+    { name: 'familia', type: 'relationship', relationTo: 'familias' },
   ],
 }
 
 const ListaTramites: Block = {
   slug: 'listaTramites',
+  dbName: 'blk_tram',
   labels: { singular: 'Lista de trámites', plural: 'Listas de trámites' },
   fields: [
     { name: 'titulo', type: 'text', localized: true },
     {
-      name: 'categoria',
+      name: 'momentoCurso',
+      label: 'Momento del curso',
       type: 'select',
-      options: ['matricula', 'becas', 'evaluacion', 'titulos-certificados', 'expediente', 'acceso'],
+      enumName: 'enum_blk_tram_mom',
+      options: [...MOMENTOS_CURSO],
     },
   ],
 }
 
 const Galeria: Block = {
   slug: 'galeria',
-  labels: { singular: 'Galería', plural: 'Galerías' },
+  labels: { singular: 'Imagen o galería (3:2 / 2:3)', plural: 'Imágenes y galerías' },
   fields: [{ name: 'imagenes', type: 'upload', relationTo: 'media', hasMany: true, required: true }],
 }
 
 const Acordeon: Block = {
   slug: 'acordeon',
-  labels: { singular: 'Acordeón / FAQ', plural: 'Acordeones' },
+  labels: { singular: 'Acordeón / Preguntas frecuentes', plural: 'Acordeones' },
   fields: [
     {
       name: 'items',
@@ -120,7 +190,7 @@ const Acordeon: Block = {
 
 const Enlaces: Block = {
   slug: 'enlaces',
-  labels: { singular: 'Tarjetas de enlaces', plural: 'Tarjetas de enlaces' },
+  labels: { singular: 'Lista de enlaces', plural: 'Listas de enlaces' },
   fields: [
     { name: 'titulo', type: 'text', localized: true },
     {
@@ -133,16 +203,17 @@ const Enlaces: Block = {
 
 const ListaPartners: Block = {
   slug: 'listaPartners',
-  labels: { singular: 'Lista de centros asociados', plural: 'Listas de centros asociados' },
+  labels: { singular: 'Lista de centros asociados Erasmus+', plural: 'Listas de centros asociados' },
   fields: [{ name: 'titulo', type: 'text', localized: true }],
 }
 
 export const pageBlocks: Block[] = [
   Hero,
   TextoRico,
+  FichaDatos,
   ListaDocumentos,
-  ListaPosts,
-  ListaCiclos,
+  ListaActualidad,
+  ListaProgramas,
   ListaTramites,
   Galeria,
   Acordeon,

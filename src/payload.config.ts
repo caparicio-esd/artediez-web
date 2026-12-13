@@ -3,36 +3,50 @@ import { formBuilderPlugin } from '@payloadcms/plugin-form-builder'
 import { nestedDocsPlugin } from '@payloadcms/plugin-nested-docs'
 import { redirectsPlugin } from '@payloadcms/plugin-redirects'
 import { seoPlugin } from '@payloadcms/plugin-seo'
-import { EXPERIMENTAL_TableFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
-import { es } from '@payloadcms/translations/languages/es'
+import {
+  BlockquoteFeature,
+  BoldFeature,
+  EXPERIMENTAL_TableFeature,
+  FixedToolbarFeature,
+  HeadingFeature,
+  HorizontalRuleFeature,
+  InlineToolbarFeature,
+  ItalicFeature,
+  LinkFeature,
+  lexicalEditor,
+  OrderedListFeature,
+  ParagraphFeature,
+  UnorderedListFeature,
+  UploadFeature,
+} from '@payloadcms/richtext-lexical'
 import { en } from '@payloadcms/translations/languages/en'
+import { es } from '@payloadcms/translations/languages/es'
 import path from 'path'
 import { buildConfig } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
 import { anyone, isAdmin, roles } from './access'
-import { Users } from './collections/Users'
+import { CursosCortos, GuiasDocentes, Modulos, ProgramasReglados } from './collections/academico'
+import { Actualidad, Publicaciones } from './collections/cultura'
+import { CapitulosHistoria, Pages } from './collections/institucion'
+import { Espacios, GruposHorarios, HitosCalendario, Personal } from './collections/organizacion'
+import { Avisos, Tramites } from './collections/secretaria'
+import { OfertasBolsa, Partners, Proyectos } from './collections/talento'
+import { CursosAcademicos, Departamentos, Etiquetas, Familias } from './collections/taxonomias'
 import { Candidaturas, Documentos, Media, Suscriptores } from './collections/uploads'
-import { Areas, Blogs, Categorias, CursosAcademicos } from './collections/taxonomias'
-import { Ciclos, Pages, Partners, Posts, Proyectos, Tramites } from './collections/contenido'
-import { Ajustes, Footer, Header, Portada } from './globals'
+import { Users } from './collections/Users'
 import { withLabels } from './fields/admin'
+import { Ajustes, Escuela, EstructuraHoraria, Footer, Header, Portada } from './globals'
 import { verifyTurnstile } from './hooks/turnstile'
-import { mediaStorage } from './lib/storage'
 import { PREVIEW_COLLECTIONS, PREVIEW_GLOBALS, previewUrl } from './lib/previewUrl'
+import { mediaStorage } from './lib/storage'
 import { migrations } from './migrations'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 const serverURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
-/**
- * Origins Payload accepts for CORS and CSRF. When a cookie-authenticated request (save, log out…)
- * comes from an origin not listed here, Payload ignores the cookie: logout answers "No User" and the
- * session stays alive. Locally the port changes often (3000, 3001, `next start -p …`), so when the
- * server URL is localhost the usual dev ports are accepted as well.
- */
 const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(serverURL)
 const localOrigins = isLocal
   ? Array.from({ length: 10 }, (_, i) => [
@@ -48,13 +62,15 @@ const allowedOrigins = [
   ]),
 ]
 
+const databaseConnectionString =
+  process.env.DATABASE_URL_V2 || process.env.DATABASE_URL || ''
+
 export default buildConfig({
   serverURL,
   secret: process.env.PAYLOAD_SECRET || '',
   admin: {
     user: Users.slug,
     meta: { titleSuffix: ' · Artediez CMS' },
-    // date-fns format for every date in the admin (lists, document header): "4 dic 2026, 11:06"
     dateFormat: 'd MMM yyyy, HH:mm',
     components: {
       beforeDashboard: ['/components/admin/Dashboard#Dashboard'],
@@ -63,13 +79,11 @@ export default buildConfig({
         Logo: '/components/admin/Brand#Logo',
         Icon: '/components/admin/Brand#Icon',
       },
-      // Account menu and "log out" at the top right, where people look for them; drops the bare icon at the foot of the nav.
       beforeNavLinks: ['/components/admin/SidebarHead#SidebarHead'],
       actions: ['/components/admin/AccountMenu#AccountMenu'],
       logout: { Button: '/components/admin/AccountMenu#NoNavLogout' },
     },
     importMap: { baseDir: path.resolve(dirname) },
-    // Live Preview: the public page in an iframe beside the editor, refreshed on every autosave.
     livePreview: {
       collections: PREVIEW_COLLECTIONS,
       globals: PREVIEW_GLOBALS,
@@ -80,9 +94,9 @@ export default buildConfig({
             ? previewUrl({ collection: collectionConfig!.slug, id: data.id }, locale?.code)
             : null,
       breakpoints: [
-        { label: 'Móvil', name: 'mobile', width: 375, height: 667 },
-        { label: 'Tableta', name: 'tablet', width: 768, height: 1024 },
-        { label: 'Escritorio', name: 'desktop', width: 1440, height: 900 },
+        { label: 'Móvil (375)', name: 'mobile', width: 375, height: 667 },
+        { label: 'Tableta (810)', name: 'tablet', width: 810, height: 1024 },
+        { label: 'Escritorio (1440)', name: 'desktop', width: 1440, height: 900 },
       ],
     },
   },
@@ -98,47 +112,89 @@ export default buildConfig({
   },
 
   collections: [
-    // Content (the ones with a public page also get the admin's "Preview" button; see withPreview)
-    Pages,
-    Posts,
-    Partners,
-    // Course catalogue
-    Ciclos,
-    Proyectos,
-    // Registrar's office
+    // 1. Oferta Académica (/estudios)
+    ProgramasReglados,
+    Modulos,
+    GuiasDocentes,
+    CursosCortos,
+    // 2. Organización Escolar (/estudiantes/horarios, /estudiantes/calendario)
+    GruposHorarios,
+    HitosCalendario,
+    Personal,
+    Espacios,
+    // 3. Secretaría y Admisión (/acceso-y-tramites, /tablon)
     Tramites,
-    // Taxonomies
-    Areas,
-    Categorias,
-    Blogs,
-    CursosAcademicos,
-    // Media
-    Media,
-    Documentos,
-    // Forms
+    Avisos,
+    // 4. Cultura y Actualidad (/actualidad)
+    Actualidad,
+    // 5. Talento e Internacional (/proyectos, /internacional, /empresas)
+    Proyectos,
+    Partners,
     Candidaturas,
+    OfertasBolsa,
+    // 6. Institución y Medios (/escuela, páginas y archivos)
+    Pages,
+    CapitulosHistoria,
+    Publicaciones,
+    Documentos,
+    Media,
+    // 7. Taxonomías y Sistema
+    Familias,
+    Departamentos,
+    CursosAcademicos,
+    Etiquetas,
     Suscriptores,
-    // System
     Users,
   ].map(withLabels),
-  // Globals keep their own labels: copying their shared link fields changed how Payload localizes them.
-  globals: [Portada, Header, Footer, Ajustes],
 
-  // Tables: the imported content (calendars, hours, deadlines) relies on them.
+  globals: [Portada, Escuela, Header, Footer, EstructuraHoraria, Ajustes],
+
+  /**
+   * Restricted rich-text editor per Section 11 of `informe-implementacion-artediez-v4.html`:
+   * No free colors, no arbitrary font sizes, no free text alignments/indents, and no H1s
+   * (typography, grid alignment, and color come strictly from the template & design tokens).
+   */
   editor: lexicalEditor({
-    features: ({ defaultFeatures }) => [...defaultFeatures, EXPERIMENTAL_TableFeature()],
+    features: () => [
+      ParagraphFeature(),
+      HeadingFeature({ enabledHeadingSizes: ['h2', 'h3', 'h4'] }),
+      BoldFeature(),
+      ItalicFeature(),
+      UnorderedListFeature(),
+      OrderedListFeature(),
+      BlockquoteFeature(),
+      HorizontalRuleFeature(),
+      LinkFeature({
+        enabledCollections: [
+          'pages',
+          'programas-reglados',
+          'tramites',
+          'avisos',
+          'actualidad',
+          'proyectos',
+          'espacios',
+          'documentos',
+        ],
+      }),
+      UploadFeature({
+        collections: {
+          media: { fields: [{ name: 'pie', label: 'Pie de imagen', type: 'text' }] },
+          documentos: { fields: [{ name: 'etiqueta', label: 'Título visible', type: 'text' }] },
+        },
+      }),
+      EXPERIMENTAL_TableFeature(),
+      FixedToolbarFeature(),
+      InlineToolbarFeature(),
+    ],
   }),
+
   db: postgresAdapter({
-    pool: { connectionString: process.env.DATABASE_URL || '' },
-    // In development the schema is pushed automatically. In production (deploy/) the server applies
-    // pending migrations from src/migrations on start; opt-in so a local `pnpm start` against the
-    // dev database (pushed, not migrated) never runs them.
+    pool: { connectionString: databaseConnectionString },
     prodMigrations: process.env.PAYLOAD_MIGRATE_ON_START === 'true' ? migrations : undefined,
   }),
   sharp,
-  upload: { limits: { fileSize: 10_000_000 } }, // 10 MB
+  upload: { limits: { fileSize: 15_000_000 } }, // 15 MB
 
-  // API security
   cors: allowedOrigins,
   csrf: allowedOrigins,
   maxDepth: 5,
@@ -148,7 +204,6 @@ export default buildConfig({
     disableIntrospectionInProduction: true,
   },
 
-  // Jobs (scheduled publishing). In dev they run inside the Next process.
   jobs: {
     autoRun: [{ cron: '* * * * *', queue: 'default' }],
     access: { run: ({ req }) => Boolean(req.user) },
@@ -157,7 +212,6 @@ export default buildConfig({
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
 
   plugins: [
-    // uploads on disk or in an S3/R2 bucket, by MEDIA_STORAGE (src/lib/storage.ts)
     mediaStorage(),
     nestedDocsPlugin({
       collections: ['pages'],
@@ -165,22 +219,40 @@ export default buildConfig({
       generateURL: (docs) => docs.reduce((url, doc) => `${url}/${doc.slug}`, ''),
     }),
     seoPlugin({
-      collections: ['pages', 'posts', 'ciclos', 'tramites'],
+      collections: [
+        'pages',
+        'programas-reglados',
+        'cursos-cortos',
+        'tramites',
+        'avisos',
+        'actualidad',
+        'proyectos',
+      ],
       uploadsCollection: 'media',
       tabbedUI: false,
       generateTitle: ({ doc }) =>
         `${doc?.titulo ?? doc?.nombre ?? ''} · Escuela de Arte Número Diez`,
     }),
     redirectsPlugin({
-      collections: ['pages', 'posts', 'ciclos', 'tramites'],
+      collections: [
+        'pages',
+        'programas-reglados',
+        'cursos-cortos',
+        'tramites',
+        'avisos',
+        'actualidad',
+        'publicaciones',
+        'proyectos',
+        'espacios',
+      ],
       overrides: {
-        labels: { singular: 'Redirección', plural: 'Redirecciones' },
-        admin: { group: 'Sistema' },
+        labels: { singular: 'Redirección', plural: 'Redirecciones (308)' },
+        admin: { group: '7. Taxonomías y Sistema' },
         access: {
           read: anyone,
-          create: roles('editor'),
-          update: roles('editor'),
-          delete: roles('editor'),
+          create: roles('editor', 'secretaria', 'jefatura'),
+          update: roles('editor', 'secretaria', 'jefatura'),
+          delete: roles('editor', 'jefatura'),
         },
       },
     }),
@@ -189,20 +261,20 @@ export default buildConfig({
       redirectRelationships: ['pages'],
       formOverrides: {
         labels: { singular: 'Formulario', plural: 'Formularios' },
-        admin: { group: 'Formularios' },
+        admin: { group: '3. Secretaría y Admisión' },
         access: {
           read: anyone,
-          create: roles('editor'),
-          update: roles('editor'),
-          delete: roles('editor'),
+          create: roles('editor', 'secretaria'),
+          update: roles('editor', 'secretaria'),
+          delete: roles('editor', 'secretaria'),
         },
       },
       formSubmissionOverrides: {
-        labels: { singular: 'Envío', plural: 'Envíos de formularios' },
-        admin: { group: 'Formularios' },
+        labels: { singular: 'Envío de formulario', plural: 'Envíos de formularios' },
+        admin: { group: '3. Secretaría y Admisión' },
         access: {
           create: anyone,
-          read: roles('secretaria'),
+          read: roles('secretaria', 'jefatura'),
           update: () => false,
           delete: isAdmin,
         },

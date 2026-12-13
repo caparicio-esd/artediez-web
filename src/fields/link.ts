@@ -1,6 +1,6 @@
 import type { Field } from 'payload'
 
-/** Internal (to a document) or external (URL) link. */
+/** Internal (polymorphic to a public collection) or external (URL) link. */
 export const linkFields: Field[] = [
   { name: 'label', label: 'Texto', type: 'text', required: true, localized: true },
   {
@@ -9,6 +9,7 @@ export const linkFields: Field[] = [
       {
         name: 'tipo',
         type: 'radio',
+        enumName: 'enum_link_tipo',
         defaultValue: 'interno',
         options: [
           { label: 'Interno', value: 'interno' },
@@ -18,7 +19,16 @@ export const linkFields: Field[] = [
       {
         name: 'referencia',
         type: 'relationship',
-        relationTo: ['pages', 'posts', 'ciclos', 'tramites'],
+        relationTo: [
+          'pages',
+          'programas-reglados',
+          'tramites',
+          'avisos',
+          'actualidad',
+          'proyectos',
+          'espacios',
+          'cursos-cortos',
+        ],
         admin: { condition: (_, sibling) => sibling?.tipo === 'interno' },
       },
       {

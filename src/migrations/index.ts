@@ -1,9 +1,9 @@
-import * as migration_20261204_160257_initial from './20261204_160257_initial';
+import * as migration_20261213_193731_initial_ia_v1_5 from './20261213_193731_initial_ia_v1_5';
 
 export const migrations = [
   {
-    up: migration_20261204_160257_initial.up,
-    down: migration_20261204_160257_initial.down,
-    name: '20261204_160257_initial'
+    up: migration_20261213_193731_initial_ia_v1_5.up,
+    down: migration_20261213_193731_initial_ia_v1_5.down,
+    name: '20261213_193731_initial_ia_v1_5'
   },
 ];

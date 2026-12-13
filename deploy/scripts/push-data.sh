@@ -21,8 +21,16 @@ docker compose -f "$ROOT_DIR/docker-compose.yml" ps --status running --services 
   die "The development database is not running here. Run this script on your development machine
    (where \`pnpm db:up\` runs the local Postgres), not on the VM: it sends that machine's data to the VM."
 
-log "Dumping the local database"
-docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T postgres pg_dump -U artediez -d artediez -Fc >"$tmp/db-$stamp.dump"
+if [[ -z "${LOCAL_DB:-}" ]]; then
+  if docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T postgres psql -U artediez -lqt | cut -d \| -f 1 | grep -qw artediez_v2; then
+    LOCAL_DB="artediez_v2"
+  else
+    LOCAL_DB="artediez"
+  fi
+fi
+
+log "Dumping the local database ($LOCAL_DB)"
+docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T postgres pg_dump -U artediez -d "$LOCAL_DB" -Fc >"$tmp/db-$stamp.dump"
 
 files=("$tmp/db-$stamp.dump")
 if [[ -d "$ROOT_DIR/uploads" ]]; then

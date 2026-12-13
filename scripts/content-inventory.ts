@@ -1,14 +1,22 @@
 /**
- * Inventory of every public document: URL, Spanish and English title, and whether the English
- * version really exists (read with fallback off, so an untranslated field comes back empty).
- * Writes JSON for scripts/content-report.py. Run with:
+ * Inventory of every public document in the IA v1.5 Information Architecture:
+ * canonical URL, Spanish and English title, and whether the English version
+ * really exists (read with `fallbackLocale: false`).
  *
+ * Writes JSON for `scripts/content-report.py`. Run with:
  *   pnpm payload run scripts/content-inventory.ts [out.json]
  */
 import config from '@payload-config'
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { getPayload, type CollectionSlug } from 'payload'
-import { cicloUrl, postUrl } from '../src/lib/urls'
+import {
+  actualidadUrl,
+  avisoUrl,
+  familiaUrl,
+  historiaUrl,
+  programaUrl,
+  tramiteUrl,
+} from '../src/lib/urls'
 
 const out = process.argv.find((a) => a.endsWith('.json')) ?? 'data/report/inventory.json'
 const payload = await getPayload({ config })
@@ -26,7 +34,6 @@ type Row = {
   parent?: string
 }
 
-/** Plain text of a value (rich text, blocks, arrays…): used to compare the two languages. */
 const textOf = (v: unknown): string => {
   if (v == null) return ''
   if (typeof v === 'string') return v
@@ -43,7 +50,6 @@ const textOf = (v: unknown): string => {
 }
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 
-/** Classifies the English version from the fields read in each language (no fallback). */
 function enStatus(es: { title: string; body: string }, en: { title: string; body: string }) {
   const [tEs, tEn, bEs, bEn] = [es.title, en.title, es.body, en.body].map(norm)
   if (!tEn && !bEn) return 'missing'
@@ -51,6 +57,9 @@ function enStatus(es: { title: string; body: string }, en: { title: string; body
   if (bEs && !bEn) return 'title-only'
   return 'translated'
 }
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Doc = Record<string, any>
 
 async function all(collection: CollectionSlug, locale: 'es' | 'en', depth = 1) {
   const { docs } = await payload.find({
@@ -64,10 +73,6 @@ async function all(collection: CollectionSlug, locale: 'es' | 'en', depth = 1) {
   })
   return docs as unknown as Doc[]
 }
-
-// Documents of any collection, read loosely: only a few known fields are used.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Doc = Record<string, any>
 
 const rows: Row[] = []
 
@@ -91,23 +96,86 @@ async function collect(
       status: d._status ?? 'published',
       titleEs: a.title ?? '',
       titleEn: b.title ?? '',
-      en: enStatus({ title: a.title ?? '', body: textOf(a.body) }, { title: b.title ?? '', body: textOf(b.body) }),
+      en: enStatus(
+        { title: a.title ?? '', body: textOf(a.body) },
+        { title: b.title ?? '', body: textOf(b.body) },
+      ),
       updatedAt: d.updatedAt,
       ...extra(d),
     })
   }
 }
 
-// Static routes
+// Canonical IA v1.5 main routes (7 menu entries + /tablon + /empresas)
 for (const [url, es, en] of [
   ['/', 'Portada', 'Home'],
-  ['/blog', 'Blog', 'Blog'],
-  ['/oferta-educativa', 'Oferta educativa', 'Courses'],
-  ['/proyectos', 'Proyectos finales', 'Final projects'],
-  ['/buscar', 'Buscar', 'Search'],
-])
+  ['/estudios', 'Estudios', 'Studies'],
+  ['/acceso-y-tramites', 'Acceso y trámites', 'Admissions & procedures'],
+  ['/estudiantes', 'Estudiantes', 'Students'],
+  ['/tablon', 'Tablón', 'Notice board'],
+  ['/proyectos', 'Proyectos', 'Student projects'],
+  ['/actualidad', 'Actualidad', 'News & events'],
+  ['/escuela', 'Escuela', 'About the school'],
+  ['/internacional', 'Internacional', 'International & Erasmus+'],
+  ['/empresas', 'Empresas', 'Companies & internships'],
+]) {
   rows.push({ type: 'route', id: url, url, status: 'published', titleEs: es, titleEn: en, en: 'translated' })
+}
 
+await collect(
+  'family',
+  'familias',
+  (d) => ({ title: d.nombre, body: [d.resumen, d.descripcion] }),
+  (d) => familiaUrl(d.slug),
+)
+await collect(
+  'programme',
+  'programas-reglados',
+  (d) => ({ title: d.nombre, body: [d.titulacionOficial, d.resumen, d.descripcion, d.salidasProfesionales] }),
+  (d) => programaUrl(d as never),
+  () => ({ parent: '/estudios' }),
+)
+await collect(
+  'short-course',
+  'cursos-cortos',
+  (d) => ({ title: d.titulo, body: [d.resumen, d.contenido] }),
+  (d) => `/cursos/${d.slug}`,
+)
+await collect(
+  'procedure',
+  'tramites',
+  (d) => ({ title: d.titulo, body: [d.resumen, d.paraQuien, d.requisitos, d.comoPresentarlo, d.casuisticas] }),
+  (d) => tramiteUrl(d as never),
+  () => ({ parent: '/acceso-y-tramites' }),
+)
+await collect(
+  'notice',
+  'avisos',
+  (d) => ({ title: d.titulo, body: [d.resumen, d.contenido] }),
+  (d) => avisoUrl(d as never),
+  () => ({ parent: '/tablon' }),
+)
+await collect(
+  'actualidad',
+  'actualidad',
+  (d) => ({ title: d.titulo, body: [d.extracto, d.contenido] }),
+  (d) => actualidadUrl(d as never),
+  () => ({ parent: '/actualidad' }),
+)
+await collect(
+  'project',
+  'proyectos',
+  (d) => ({ title: d.titulo, body: [d.resumen, d.descripcion] }),
+  (d) => `/proyectos/${d.slug}`,
+  () => ({ parent: '/proyectos' }),
+)
+await collect(
+  'history',
+  'capitulos-historia',
+  (d) => ({ title: d.titulo, body: [d.periodo, d.contenido] }),
+  (d) => historiaUrl(d as never),
+  () => ({ parent: '/escuela' }),
+)
 await collect(
   'page',
   'pages',
@@ -115,59 +183,7 @@ await collect(
   (d) => d.breadcrumbs?.at(-1)?.url ?? `/${d.slug}`,
   (d) => ({ parent: d.breadcrumbs?.at(-2)?.url ?? '' }),
 )
-await collect(
-  'post',
-  'posts',
-  (d) => ({ title: d.titulo, body: [d.extracto, d.contenido] }),
-  (d) => postUrl(d as never),
-  (d) => ({ parent: typeof d.blog === 'object' ? (d.blog.ruta ? `/${d.blog.ruta}` : '/blog') : '' }),
-)
-await collect(
-  'cycle',
-  'ciclos',
-  (d) => ({ title: d.nombre, body: [d.titulacion, d.resumen, d.descripcion, d.salidas, d.modulos] }),
-  (d) => cicloUrl(d as never),
-  (d) => ({ parent: typeof d.area === 'object' ? `/oferta-educativa/${d.area.slug}` : '' }),
-)
-await collect(
-  'area',
-  'areas',
-  (d) => ({ title: d.nombre, body: null }),
-  (d) => `/oferta-educativa/${d.slug}`,
-)
-await collect(
-  'procedure',
-  'tramites',
-  (d) => ({ title: d.titulo, body: [d.resumen, d.requisitos, d.procedimiento] }),
-  (d) => `/la-escuela-de-arte-numero-diez/secretaria/${d.slug}`,
-)
-await collect(
-  'blog',
-  'blogs',
-  (d) => ({ title: d.nombre, body: d.descripcion }),
-  (d) => (d.ruta ? `/${d.ruta}` : '/blog'),
-)
-await collect(
-  'category',
-  'categorias',
-  (d) => ({ title: d.nombre, body: null }),
-  (d) => `/blog/category/${d.slug}`,
-)
-// Final projects are not localized: one row, marked as such.
-for (const d of await all('proyectos', 'es'))
-  rows.push({
-    type: 'project',
-    id: d.id,
-    url: `/proyectos/${d.slug}`,
-    status: d._status ?? 'published',
-    titleEs: d.titulo,
-    titleEn: '',
-    en: 'not-localized',
-    updatedAt: d.updatedAt,
-    parent: typeof d.ciclo === 'object' && d.ciclo ? cicloUrl(d.ciclo) : '',
-  })
 
-const { mkdir } = await import('node:fs/promises')
 await mkdir(out.split('/').slice(0, -1).join('/') || '.', { recursive: true })
 await writeFile(out, JSON.stringify(rows, null, 1))
 console.log(`${rows.length} documents → ${out}`)

@@ -1,83 +1,147 @@
-/* eslint-disable @next/next/no-html-link-for-pages -- /next-ui has its own root layout: links to the
-   admin and the public site are full page loads by design, so plain <a> is correct. */
+/* eslint-disable @next/next/no-html-link-for-pages */
 import { type JSXConvertersFunction, RichText as LexicalRichText } from '@payloadcms/richtext-lexical/react'
 import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical'
 import type { Locale } from '@/lib/i18n'
 import { imgSrc, relUrl } from '@/lib/urls'
 import { find, titleOf, urlOf, type Doc, type RelGroup } from '@/lib/next-ui/data'
 
-/** Path inside the explorer: /next-ui[/en]/<same path as the public site>. */
-export const u = (path: string, locale: Locale) =>
-  /^(https?:|mailto:|#)/.test(path) || path.startsWith('/api/') ? path : `/next-ui${locale === 'en' ? '/en' : ''}${path === '/' ? '' : path}`
+export const u = (path: string, locale: Locale) => {
+  if (/^(https?:|mailto:|#)/.test(path) || path.startsWith('/api/') || path.startsWith('/documentos/')) {
+    return path
+  }
+  const base = `/next-ui${locale === 'en' ? '/en' : ''}`
+  if (path === '/') return base
+  if (path.startsWith('/?') || path.startsWith('/#')) return `${base}${path.slice(1)}`
+  return `${base}${path}`
+}
 
 export const TYPE_LABEL: Record<string, string> = {
-  pages: 'Página',
-  posts: 'Noticia',
-  ciclos: 'Ciclo',
-  areas: 'Área',
-  blogs: 'Blog',
-  categorias: 'Categoría',
-  tramites: 'Trámite',
-  proyectos: 'Proyecto',
-  documentos: 'Documento',
-  partners: 'Partner',
+  familias: 'Familia profesional',
+  departamentos: 'Departamento',
+  'programas-reglados': 'Ciclo formativo',
+  modulos: 'Asignatura / Módulo',
+  'guias-docentes': 'Guía docente',
+  'cursos-cortos': 'Curso corto',
+  'grupos-horarios': 'Horario de grupo',
+  'hitos-calendario': 'Hito calendario',
+  personal: 'Profesorado y personal',
+  espacios: 'Espacio / Taller',
+  tramites: 'Trámite (/acceso-y-tramites)',
+  avisos: 'Aviso del Tablón (/tablon)',
+  actualidad: 'Actualidad (/actualidad)',
+  publicaciones: 'Publicación',
+  proyectos: 'Proyecto de estudiante',
+  partners: 'Centro asociado Erasmus+',
+  pages: 'Página institucional',
+  'capitulos-historia': 'Capítulo de Historia (/escuela)',
+  documentos: 'Documento PDF',
   media: 'Imagen',
-  menu: 'Menú',
+  etiquetas: 'Etiqueta',
+  'cursos-academicos': 'Curso académico',
+  redirects: 'Redirección 308',
   link: 'Enlace',
 }
 
 export const fecha = (iso?: string | null) =>
-  iso ? new Date(iso).toLocaleDateString('es-ES', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'
-
-/* ------------------------------------------------------------------ shell */
+  iso
+    ? new Date(iso).toLocaleDateString('es-ES', { year: 'numeric', month: 'short', day: 'numeric' })
+    : '—'
 
 type NavItem = { label: string; href: string; count?: number }
 
-export async function Shell({ locale, path, children }: { locale: Locale; path: string; children: React.ReactNode }) {
-  const counts = async (c: Parameters<typeof find>[0]) => (await find(c, locale, {}, { limit: 1, depth: 0 })).totalDocs
-  const [blogs, nPages, nPosts, nCiclos, nAreas, nProy, nTram, nDocs, nPartners, nCats, nMedia] = await Promise.all([
-    find('blogs', locale, {}, { limit: 20, depth: 0, sort: 'nombre' }),
-    counts('pages'),
-    counts('posts'),
-    counts('ciclos'),
-    counts('areas'),
-    counts('proyectos'),
+export async function Shell({
+  locale,
+  path,
+  children,
+}: {
+  locale: Locale
+  path: string
+  children: React.ReactNode
+}) {
+  const counts = async (c: Parameters<typeof find>[0]) =>
+    (await find(c, locale, {}, { limit: 1, depth: 0 })).totalDocs
+
+  const [
+    nProgs,
+    nModulos,
+    nGuias,
+    nCursosCortos,
+    nHorarios,
+    nHitos,
+    nPersonal,
+    nEspacios,
+    nTramites,
+    nAvisos,
+    nActualidad,
+    nPub,
+    nProy,
+    nPartners,
+    nHist,
+    nPages,
+    nDocs,
+    nRedir,
+  ] = await Promise.all([
+    counts('programas-reglados'),
+    counts('modulos'),
+    counts('guias-docentes'),
+    counts('cursos-cortos'),
+    counts('grupos-horarios'),
+    counts('hitos-calendario'),
+    counts('personal'),
+    counts('espacios'),
     counts('tramites'),
-    counts('documentos'),
+    counts('avisos'),
+    counts('actualidad'),
+    counts('publicaciones'),
+    counts('proyectos'),
     counts('partners'),
-    counts('categorias'),
-    counts('media'),
+    counts('capitulos-historia'),
+    counts('pages'),
+    counts('documentos'),
+    counts('redirects'),
   ])
+
   const sections: [string, NavItem[]][] = [
-    ['', [{ label: 'Inicio', href: '/' }, { label: 'Buscar', href: '/buscar' }]],
-    ['Estructura', [{ label: 'Páginas', href: '/_/pages', count: nPages }]],
+    ['', [{ label: 'Portada global', href: '/' }, { label: 'Buscar', href: '/buscar' }]],
     [
-      'Oferta educativa',
+      'Menú principal IA v1.5 (7 entradas)',
       [
-        { label: 'Áreas', href: '/oferta-educativa', count: nAreas },
-        { label: 'Ciclos', href: '/_/ciclos', count: nCiclos },
-        { label: 'Proyectos finales', href: '/proyectos', count: nProy },
+        { label: '01 · Estudios (5 familias · 14 ciclos)', href: '/estudios', count: nProgs },
+        { label: '02 · Acceso y trámites', href: '/acceso-y-tramites', count: nTramites },
+        { label: '03 · Estudiantes', href: '/estudiantes' },
+        { label: '↳ Tablón', href: '/tablon', count: nAvisos },
+        { label: '04 · Proyectos (provisional)', href: '/proyectos', count: nProy },
+        { label: '05 · Actualidad (4 tipos)', href: '/actualidad', count: nActualidad },
+        { label: '06 · Escuela (narrativa + 9 capítulos)', href: '/escuela', count: nHist },
+        { label: '07 · Internacional', href: '/internacional', count: nPartners },
       ],
     ],
     [
-      'Comunicación',
+      'Colecciones académicas y escolares',
       [
-        { label: 'Noticias', href: '/_/posts', count: nPosts },
-        { label: 'Categorías', href: '/_/categorias', count: nCats },
-        ...blogs.docs.map((b) => ({ label: b.nombre, href: urlOf('blogs', b) })),
+        { label: 'Asignaturas / Módulos (10×3)', href: '/_/modulos', count: nModulos },
+        { label: 'Guías docentes', href: '/_/guias-docentes', count: nGuias },
+        { label: 'Grupos y horarios', href: '/_/grupos-horarios', count: nHorarios },
+        { label: 'Calendario académico', href: '/_/hitos-calendario', count: nHitos },
+        { label: 'Profesorado y personal', href: '/_/personal', count: nPersonal },
+        { label: 'Espacios y talleres', href: '/_/espacios', count: nEspacios },
+        { label: 'Cursos cortos', href: '/cursos', count: nCursosCortos },
       ],
     ],
     [
-      'Secretaría',
+      'Institución, medios y sistema',
       [
-        { label: 'Trámites', href: '/_/tramites', count: nTram },
-        { label: 'Documentos', href: '/_/documentos', count: nDocs },
+        { label: 'Empresas (pie legal)', href: '/empresas' },
+        { label: 'Publicaciones (Paperback…)', href: '/publicaciones', count: nPub },
+        { label: 'Páginas institucionales', href: '/_/pages', count: nPages },
+        { label: 'Documentos e impresos PDF', href: '/_/documentos', count: nDocs },
+        { label: 'Redirecciones 308', href: '/_/redirects', count: nRedir },
       ],
     ],
-    ['Internacional', [{ label: 'Partners', href: '/_/partners', count: nPartners }]],
-    ['Recursos', [{ label: 'Imágenes', href: '/_/media', count: nMedia }]],
   ]
-  const active = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`))
+
+  const active = (href: string) =>
+    href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`)
 
   return (
     <div className="nx">
@@ -85,8 +149,8 @@ export async function Shell({ locale, path, children }: { locale: Locale; path: 
         <a className="nx-brand" href={u('/', locale)}>
           <span className="nx-logo">A10</span>
           <span>
-            <strong>artediez</strong>
-            <small>explorador de contenido</small>
+            <strong>artediez · IA v1.5</strong>
+            <small>explorador de arquitectura</small>
           </span>
         </a>
         <nav>
@@ -94,7 +158,11 @@ export async function Shell({ locale, path, children }: { locale: Locale; path: 
             <div key={title || 'top'} className="nx-navgroup">
               {title && <div className="nx-navtitle">{title}</div>}
               {items.map((i) => (
-                <a key={i.href} href={u(i.href, locale)} className={active(i.href) ? 'is-active' : undefined}>
+                <a
+                  key={i.href}
+                  href={u(i.href, locale)}
+                  className={active(i.href) ? 'is-active' : undefined}
+                >
                   <span>{i.label}</span>
                   {i.count !== undefined && <span className="nx-count">{i.count}</span>}
                 </a>
@@ -103,14 +171,14 @@ export async function Shell({ locale, path, children }: { locale: Locale; path: 
           ))}
         </nav>
         <div className="nx-side-foot">
-          <a href="/admin">Admin ↗</a>
+          <a href="/admin">Abrir Payload Admin ↗</a>
         </div>
       </aside>
       <div className="nx-main">
         <header className="nx-top">
           <Crumbs path={path} locale={locale} />
           <form action={u('/buscar', locale)} className="nx-search">
-            <input name="q" placeholder="Buscar títulos…" aria-label="Buscar" />
+            <input name="q" placeholder="Buscar en todas las colecciones…" aria-label="Buscar" />
           </form>
           <div className="nx-lang" role="group" aria-label="Idioma">
             <a href={u(path, 'es')} className={locale === 'es' ? 'is-on' : undefined}>
@@ -120,8 +188,8 @@ export async function Shell({ locale, path, children }: { locale: Locale; path: 
               EN
             </a>
           </div>
-          <a className="nx-ghost" href={locale === 'en' ? `/en${path === '/' ? '' : path}` : path} title="Abrir esta ruta en la web pública">
-            Ver en web
+          <a className="nx-ghost" href="/admin">
+            CMS Admin
           </a>
         </header>
         <main className="nx-content">{children}</main>
@@ -145,8 +213,6 @@ function Crumbs({ path, locale }: { path: string; locale: Locale }) {
     </ol>
   )
 }
-
-/* ------------------------------------------------------------------ building blocks */
 
 export function PageHead({
   type,
@@ -182,7 +248,15 @@ export function PageHead({
   )
 }
 
-export function Card({ title, children, extra }: { title?: string; children: React.ReactNode; extra?: React.ReactNode }) {
+export function Card({
+  title,
+  children,
+  extra,
+}: {
+  title?: string
+  children: React.ReactNode
+  extra?: React.ReactNode
+}) {
   return (
     <section className="nx-card">
       {(title || extra) && (
@@ -197,11 +271,51 @@ export function Card({ title, children, extra }: { title?: string; children: Rea
 }
 
 const HIDDEN = new Set([
-  'id', 'layout', 'contenido', 'descripcion', 'requisitos', 'procedimiento', 'modulos', 'salidas', 'plazos', 'horarios',
-  'breadcrumbs', 'meta', '_status', 'proyectos', 'posts', 'ciclos', 'sizes', 'menu', 'galeria', 'autores', 'titulo', 'nombre',
+  'id',
+  'layout',
+  'contenido',
+  'descripcion',
+  'requisitos',
+  'quePasaDespues',
+  'breadcrumbs',
+  'meta',
+  '_status',
+  'sizes',
+  'galeria',
+  'titulo',
+  'nombre',
 ])
 
-/** Value of a field as UI: relations become links, uploads thumbnails, dates formatted. */
+const REL_FIELD: Record<string, string> = {
+  familia: 'familias',
+  familias: 'familias',
+  familiaVinculada: 'familias',
+  programa: 'programas-reglados',
+  programas: 'programas-reglados',
+  modulo: 'modulos',
+  departamento: 'departamentos',
+  departamentos: 'departamentos',
+  cursoAcademico: 'cursos-academicos',
+  cursoVigente: 'cursos-academicos',
+  tramiteRelacionado: 'tramites',
+  tramitesRelacionados: 'tramites',
+  partnerRelacionado: 'partners',
+  espacioEscuela: 'espacios',
+  docente: 'personal',
+  tutor: 'personal',
+  jefaturaDepartamento: 'personal',
+  adjuntos: 'documentos',
+  impresos: 'documentos',
+  impresosCaso: 'documentos',
+  normativa: 'documentos',
+  documentosInstitucionales: 'documentos',
+  decretoBocm: 'documentos',
+  folleto: 'documentos',
+  guiaPfc: 'documentos',
+  parent: 'pages',
+  etiquetas: 'etiquetas',
+}
+
 function Value({ v, locale, k }: { v: unknown; locale: Locale; k: string }): React.ReactNode {
   if (v === null || v === undefined || v === '') return <span className="nx-muted">—</span>
   if (typeof v === 'boolean') return v ? 'Sí' : 'No'
@@ -257,25 +371,15 @@ function Value({ v, locale, k }: { v: unknown; locale: Locale; k: string }): Rea
   return String(v)
 }
 
-/** Field name → collection, for relationship fields whose name is not the collection slug. */
-const REL_FIELD: Record<string, string> = {
-  blog: 'blogs',
-  area: 'areas',
-  ciclo: 'ciclos',
-  categorias: 'categorias',
-  areas: 'areas',
-  parent: 'pages',
-  adjuntos: 'documentos',
-  formularios: 'documentos',
-  planEstudios: 'documentos',
-  folleto: 'documentos',
-  memoria: 'documentos',
-  documento: 'documentos',
-  curso: 'cursos-academicos',
-  autor: 'users',
-}
-
-export function Properties({ doc, locale, extra = [] }: { doc: Doc; locale: Locale; extra?: [string, React.ReactNode][] }) {
+export function Properties({
+  doc,
+  locale,
+  extra = [],
+}: {
+  doc: Doc
+  locale: Locale
+  extra?: [string, React.ReactNode][]
+}) {
   const entries = Object.entries(doc).filter(([k]) => !HIDDEN.has(k))
   return (
     <dl className="nx-props">
@@ -285,27 +389,14 @@ export function Properties({ doc, locale, extra = [] }: { doc: Doc; locale: Loca
           <dd>{v}</dd>
         </div>
       ))}
-      {entries.map(([k, v]) =>
-        v && typeof v === 'object' && !Array.isArray(v) && !('id' in v) && !('mimeType' in v) && !('relationTo' in v) ? (
-          Object.entries(v as Doc).map(([k2, v2]) => (
-            <div key={`${k}.${k2}`}>
-              <dt>
-                {k}.{k2}
-              </dt>
-              <dd>
-                <Value v={v2} locale={locale} k={k2} />
-              </dd>
-            </div>
-          ))
-        ) : (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>
-              <Value v={v} locale={locale} k={k} />
-            </dd>
-          </div>
-        ),
-      )}
+      {entries.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>
+            <Value v={v} locale={locale} k={k} />
+          </dd>
+        </div>
+      ))}
     </dl>
   )
 }
@@ -321,15 +412,26 @@ export function Relations({ groups, locale }: { groups: RelGroup[]; locale: Loca
             <span className="nx-count">{g.total ?? g.items.length}</span>
           </h3>
           <ul>
-            {g.items.map((i, n) => (
-              <li key={`${i.href}-${n}`}>
-                <a href={i.href === '#' ? undefined : u(i.href, locale)}>
-                  {i.type && <span className={`nx-dot nx-dot--${i.type}`} title={TYPE_LABEL[i.type] ?? i.type} />}
-                  <span className="nx-rel-title">{i.title}</span>
-                </a>
-                {i.meta && <span className="nx-rel-meta">{i.meta}</span>}
-              </li>
-            ))}
+            {g.items.map((i, n) => {
+              const ext = /^https?:/.test(i.href)
+              return (
+                <li key={`${i.href}-${n}`}>
+                  <a
+                    href={ext ? i.href : u(i.href, locale)}
+                    {...(ext ? { target: '_blank', rel: 'noreferrer' } : {})}
+                  >
+                    {i.type && (
+                      <span
+                        className={`nx-dot nx-dot--${i.type}`}
+                        title={TYPE_LABEL[i.type] ?? i.type}
+                      />
+                    )}
+                    <span className="nx-rel-title">{i.title}</span>
+                  </a>
+                  {i.meta && <span className="nx-rel-meta">{i.meta}</span>}
+                </li>
+              )
+            })}
           </ul>
         </section>
       ))}
@@ -337,32 +439,52 @@ export function Relations({ groups, locale }: { groups: RelGroup[]; locale: Loca
   )
 }
 
-/** Rich text with links kept inside the explorer. */
 export function RichText({ data, locale }: { data?: unknown; locale: Locale }) {
   if (!data || typeof data !== 'object') return null
   const converters: JSXConvertersFunction = ({ defaultConverters }) => ({
     ...defaultConverters,
     upload: ({ node }) => {
       const doc = (node as { value?: unknown }).value as Doc | undefined
-      if (!doc || typeof doc !== 'object') return <span className="nx-missing">[imagen no disponible]</span>
+      if (!doc || typeof doc !== 'object') return <span className="nx-missing">[archivo]</span>
       if (!doc.mimeType?.startsWith('image')) return <a href={relUrl(doc.url)}>{doc.filename}</a>
-      // eslint-disable-next-line @next/next/no-img-element
-      return <img className="nx-rt-img" src={imgSrc(doc, 'card') ?? relUrl(doc.url)} alt={doc.alt ?? ''} loading="lazy" />
+      return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          className="nx-rt-img"
+          src={imgSrc(doc, 'card') ?? relUrl(doc.url)}
+          alt={doc.alt ?? ''}
+          loading="lazy"
+        />
+      )
     },
     link: ({ node, nodesToJSX }) => {
       const url = node.fields.url ?? '#'
       const external = /^https?:/.test(url)
       return (
-        <a href={external ? url : u(url, locale)} className={external ? 'nx-ext' : undefined} {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}>
+        <a
+          href={external ? url : u(url, locale)}
+          className={external ? 'nx-ext' : undefined}
+          {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
+        >
           {nodesToJSX({ nodes: node.children })}
         </a>
       )
     },
   })
-  return <LexicalRichText data={data as SerializedEditorState} className="nx-rt" converters={converters} />
+  return (
+    <LexicalRichText data={data as SerializedEditorState} className="nx-rt" converters={converters} />
+  )
 }
 
-export function Table({ head, rows, empty = 'Sin elementos.' }: { head: string[]; rows: React.ReactNode[][]; empty?: string }) {
+export function Table({
+  head,
+  rows,
+  empty = 'Sin elementos.',
+}: {
+  head: string[]
+  rows: React.ReactNode[][]
+  empty?: string
+}) {
   if (!rows.length) return <p className="nx-muted nx-pad">{empty}</p>
   return (
     <div className="nx-table-wrap">
@@ -388,7 +510,15 @@ export function Table({ head, rows, empty = 'Sin elementos.' }: { head: string[]
   )
 }
 
-export function Pager({ page, pages, href }: { page: number; pages: number; href: (p: number) => string }) {
+export function Pager({
+  page,
+  pages,
+  href,
+}: {
+  page: number
+  pages: number
+  href: (p: number) => string
+}) {
   if (pages <= 1) return null
   return (
     <nav className="nx-pager">

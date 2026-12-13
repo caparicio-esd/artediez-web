@@ -68,5 +68,5 @@ Thumbs.db
 /deploy/.env
 /deploy/backups/
 
-# ── Content migration cache (scripts/wp-export.mjs) ──────────
+# ── Content migration cache & deterministic output (scripts/wp-export.mjs, scripts/wp-transform) ──
 /data/
