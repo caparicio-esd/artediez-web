@@ -1,36 +1,24 @@
 import type { Metadata } from 'next'
-import { PT_Sans, PT_Sans_Narrow } from 'next/font/google'
 import { notFound } from 'next/navigation'
 import React from 'react'
-import { LivePreviewListener, PreviewBanner } from '@/components/site/Preview'
-import { isLocale, LOCALES, t } from '@/lib/i18n'
+import { Chrome } from '@/components/frontend/Chrome'
+import { LivePreviewListener, PreviewBanner } from '@/components/Preview'
+import { isLocale, t } from '@/lib/i18n'
 import { isDraft } from '@/lib/request'
 import './styles.css'
 
-const sans = PT_Sans({ subsets: ['latin'], weight: ['400', '700'], style: ['normal', 'italic'], variable: '--f-sans' })
-const narrow = PT_Sans_Narrow({ subsets: ['latin'], weight: ['400', '700'], variable: '--f-narrow' })
-
-/**
- * Both locales are prerendered; any other value 404s in RootLayout (the proxy only produces these).
- * Do not set dynamicParams = false here: it applies to every nested segment too, so all CMS
- * pages, posts and cycles not generated at build time would 404 in production.
- */
-/**
- * The home pages are prerendered at build time, which reads the database. The Docker build has no
- * database (SKIP_PRERENDER=true): they are then rendered on the first visit and cached.
- */
-export function generateStaticParams() {
-  return process.env.SKIP_PRERENDER === 'true' ? [] : LOCALES.map((lang) => ({ lang }))
-}
+export const dynamic = 'force-dynamic'
 
 const META = {
   es: {
-    name: 'Escuela de arte número diez',
-    description: 'Centro público de enseñanzas de Artes Plásticas y Diseño en Madrid.',
+    name: 'Artediez — Escuela de Arte nº 10 de Madrid',
+    description:
+      'Centro público de la Comunidad de Madrid donde se enseñan Artes Plásticas y Diseño desde 1907. Catorce ciclos formativos de grado superior en cinco familias.',
   },
   en: {
-    name: 'Escuela de Arte Número Diez',
-    description: 'Public school of Plastic Arts and Design in Madrid.',
+    name: 'Artediez — Madrid Public School of Art and Design no. 10',
+    description:
+      'Public higher art and design school in Madrid since 1907. Fourteen higher vocational degrees across five craft and design families.',
   },
 }
 
@@ -38,7 +26,7 @@ export async function generateMetadata({ params }: LayoutProps<'/[lang]'>): Prom
   const { lang } = await params
   const m = META[isLocale(lang) ? lang : 'es']
   return {
-    title: { default: m.name, template: `%s | ${m.name}` },
+    title: { default: m.name, template: `%s | Artediez` },
     description: m.description,
   }
 }
@@ -50,7 +38,28 @@ export default async function RootLayout({ children, params }: LayoutProps<'/[la
   const d = t(lang)
 
   return (
-    <html lang={lang} className={`${sans.variable} ${narrow.variable}`}>
+    <html lang={lang} suppressHydrationWarning>
+      <head>
+        <link
+          rel="preload"
+          href="/fonts/SpaceGrotesk-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/fonts/Redaction-Italic.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){var r=document.documentElement;if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('js-anim');setTimeout(function(){if(!window.__animReady)r.classList.remove('js-anim');},5000);}})();`,
+          }}
+        />
+      </head>
       <body>
         {draft && (
           <>
@@ -58,7 +67,7 @@ export default async function RootLayout({ children, params }: LayoutProps<'/[la
             <LivePreviewListener />
           </>
         )}
-        {children}
+        <Chrome locale={lang}>{children}</Chrome>
       </body>
     </html>
   )
